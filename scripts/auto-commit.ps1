@@ -1,6 +1,6 @@
 [CmdletBinding()]
 param(
-    [int]$IntervalSeconds = 60,
+    [int]$IntervalSeconds = 5,
     [string]$Remote = "origin",
     [string]$Branch = "main"
 )
