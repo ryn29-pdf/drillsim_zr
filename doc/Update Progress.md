@@ -2,7 +2,7 @@
 
 
 1. 
-auto push and commit
+Set-Location D:\drillsim_zr
 powershell -ExecutionPolicy Bypass -File .\scripts\auto-commit.ps1
 
 2. 
