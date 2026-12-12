@@ -13,3 +13,11 @@ Only an explicit choice of antislop during or after selects a session mode. A re
 If the mode is unresolved, ask during/after and end the response; wait for the answer before any UI review, planning, or concept. For read-only tasks, put the active-mode notice only at the start of the final answer, never in progress messages. For editing tasks, announce before the first edit and omit it from the final answer.
 To update antislop later: `npx antislop-ai --update`, or run `npx antislop-ai` and pick Overwrite them.
 <!-- antislop:end -->
+
+## Git workflow
+
+- Sebelum mulai tugas, jalankan `git pull --rebase --autostash`.
+- Setelah tugas selesai dan verifikasi lolos, commit dan push tanpa bertanya: `git add -A`, commit dengan pesan Conventional Commits, lalu `git push origin main`.
+- Jangan commit `.env`, dump database, `node_modules`, `dist`, atau `target`.
+- Jika pull atau push gagal karena konflik, berhenti dan laporkan. Jangan pernah memakai `git push --force`.
+- Untuk sync berkala, jalankan `powershell -ExecutionPolicy Bypass -File scripts/auto-sync.ps1`.
