@@ -13,5 +13,5 @@ cargo run -p drillsim-backend
 Set-Location D:\drillsim_zr\frontend
 npm run dev
 
-4.
+4. Frontend (React + Vite)
 http://localhost:5173
