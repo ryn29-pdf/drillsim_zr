@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FeedbackModal } from "../components/FeedbackModal";
-import { loginInstructorMock, type AuthSession } from "../services/mockAuth";
+import { loginInstructorApi, type StoredAuth } from "../services/api";
 
 interface LoginPageProps {
   isActive: boolean;
   onSelectStudent: () => void;
-  onLoginSuccess: (session: AuthSession) => void;
+  onLoginSuccess: (auth: StoredAuth) => void;
 }
 
 type LoginFeedback =
@@ -70,7 +70,7 @@ export function LoginPage({ isActive, onSelectStudent, onLoginSuccess }: LoginPa
     });
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setUsernameInvalid(false);
     setPasswordInvalid(false);
@@ -96,12 +96,21 @@ export function LoginPage({ isActive, onSelectStudent, onLoginSuccess }: LoginPa
       return;
     }
 
-    // Mock auth now; connects POST /api/auth/login on Rust Axum later.
     setIsLoading(true);
-    timerRef.current = window.setTimeout(() => {
+    try {
+      const nextAuth = await loginInstructorApi(trimmedUsername, password);
+      onLoginSuccess(nextAuth);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Login failed.";
+      setPasswordInvalid(true);
+      setFeedback({
+        kind: "error",
+        message,
+        focusTarget: "password",
+      });
+    } finally {
       setIsLoading(false);
-      onLoginSuccess(loginInstructorMock(trimmedUsername, password));
-    }, 250);
+    }
   }
 
   return (

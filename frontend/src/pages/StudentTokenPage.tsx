@@ -1,11 +1,11 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FeedbackModal } from "../components/FeedbackModal";
-import { loginStudentMock, type AuthSession } from "../services/mockAuth";
+import { loginStudentTokenApi, type StoredAuth } from "../services/api";
 
 interface StudentTokenPageProps {
   isActive: boolean;
   onBackToLogin: () => void;
-  onTokenSuccess: (session: AuthSession) => void;
+  onTokenSuccess: (auth: StoredAuth) => void;
 }
 
 type TokenFeedback =
@@ -58,7 +58,7 @@ export function StudentTokenPage({
     });
   }, []);
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setTokenInvalid(false);
 
@@ -72,12 +72,20 @@ export function StudentTokenPage({
       return;
     }
 
-    // Mock auth now; connects POST /api/auth/student-token on Rust Axum later.
     setIsLoading(true);
-    timerRef.current = window.setTimeout(() => {
+    try {
+      const nextAuth = await loginStudentTokenApi(trimmedToken);
+      onTokenSuccess(nextAuth);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Unable to verify access token.";
+      setTokenInvalid(true);
+      setFeedback({
+        kind: "error",
+        message,
+      });
+    } finally {
       setIsLoading(false);
-      onTokenSuccess(loginStudentMock(trimmedToken));
-    }, 250);
+    }
   }
 
   return (

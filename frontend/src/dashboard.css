@@ -3257,3 +3257,283 @@
   min-width: 140px;
   justify-content: center;
 }
+
+
+/* Live Student Simulator Console Controls & Telemetry */
+.sim-conn-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-card);
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sim-conn--connected {
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+.sim-conn--error {
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.sim-reconnect-btn,
+.sim-inline-btn {
+  min-height: 44px;
+  padding: 6px 12px;
+  border-radius: var(--radius-control);
+  background-color: var(--accent-cta);
+  border: 1px solid transparent;
+  color: var(--text-primary);
+  font-family: inherit;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.sim-reconnect-btn:hover,
+.sim-inline-btn:hover {
+  background-color: var(--accent-cta-hover);
+}
+
+.sim-module-card--console {
+  align-items: stretch;
+  text-align: left;
+  padding: 24px;
+  gap: 18px;
+}
+
+.sim-console-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.sim-console-title-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-width: 0;
+}
+
+.sim-module-badge--sm {
+  width: 52px;
+  height: 52px;
+  flex-shrink: 0;
+}
+
+.sim-module-badge--sm .sim-module-badge-icon {
+  width: 30px;
+  height: 30px;
+}
+
+.sim-console-headings {
+  min-width: 0;
+}
+
+.sim-console-h1 {
+  margin: 0;
+  font-size: 1.375rem;
+}
+
+.sim-console-sub {
+  margin-top: 2px;
+  font-size: 0.875rem;
+}
+
+.sim-back-btn--inline {
+  margin-top: 0;
+}
+
+.sim-alarm-banner {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-card);
+  background-color: var(--bg-modal);
+  font-size: 0.875rem;
+  font-weight: 500;
+}
+
+.sim-alarm--normal {
+  border-color: var(--success-border);
+  color: var(--success-text);
+}
+
+.sim-alarm--warning {
+  border-color: var(--student-border);
+  color: var(--student-text);
+}
+
+.sim-alarm--critical {
+  border-color: var(--error-border);
+  color: var(--error-text);
+}
+
+.sim-alarm-tag {
+  font-size: 0.75rem;
+  font-weight: 700;
+  letter-spacing: 0.04em;
+}
+
+.sim-loading-box {
+  padding: 24px;
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-card);
+  background-color: var(--bg-input);
+  color: var(--text-muted);
+  text-align: center;
+  font-size: 0.9375rem;
+}
+
+.sim-console-body {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.sim-metrics-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(170px, 1fr));
+  gap: 12px;
+}
+
+.sim-metric-box {
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-card);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.sim-metric-label {
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--text-muted);
+}
+
+.sim-metric-val {
+  font-size: 1.25rem;
+  font-weight: 700;
+  color: var(--text-primary);
+}
+
+.sim-controls-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 14px;
+}
+
+.sim-slider-row {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: var(--radius-panel);
+  background-color: var(--bg-modal);
+  border: 1px solid var(--border-card);
+}
+
+.sim-slider-label {
+  font-size: 0.875rem;
+  font-weight: 600;
+  color: var(--text-body);
+}
+
+.sim-range {
+  width: 100%;
+  min-height: 44px;
+  accent-color: var(--accent-cta);
+  cursor: pointer;
+}
+
+.sim-bop-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+  gap: 12px;
+}
+
+.sim-bop-item {
+  padding: 14px;
+  border-radius: var(--radius-panel);
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-card);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sim-bop-meta {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.sim-pill {
+  padding: 3px 10px;
+  border-radius: 999px;
+  font-size: 0.75rem;
+  font-weight: 600;
+}
+
+.sim-pill--open {
+  background-color: rgba(22, 163, 74, 0.16);
+  color: var(--success-text);
+}
+
+.sim-pill--closed {
+  background-color: rgba(220, 38, 38, 0.18);
+  color: var(--error-text);
+}
+
+.sim-toggle-btn {
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: var(--radius-control);
+  background-color: var(--bg-secondary);
+  border: 1px solid var(--border-control);
+  color: var(--text-body);
+  font-family: inherit;
+  font-size: 0.875rem;
+  font-weight: 600;
+}
+
+.sim-toggle-btn:hover {
+  background-color: var(--bg-secondary-hover);
+}
+
+.sim-toggle-btn.is-closed {
+  background-color: var(--accent-cta);
+  border-color: transparent;
+  color: var(--text-primary);
+}
+
+.sim-toggle-btn.is-closed:hover {
+  background-color: var(--accent-cta-hover);
+}
+
+.sim-action-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sim-action-row .dash-btn-primary,
+.sim-action-row .dash-btn-secondary {
+  min-height: 44px;
+}

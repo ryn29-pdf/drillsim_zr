@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { FeedbackModal } from "./FeedbackModal";
 import {
   RigSelectionView,
@@ -6,6 +6,7 @@ import {
   type RigSelectionFields,
   type RigTypeOption,
 } from "./RigSelectionView";
+import { fetchExerciseConfigApi, saveExerciseConfigApi } from "../services/api";
 
 export type ExerciseSectionId =
   | "rig"
@@ -253,11 +254,35 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
   const [config, setConfig] = useState<ExerciseConfigData>(() => loadExerciseConfig());
   const [activeSection, setActiveSection] = useState<ExerciseSectionId | null>(null);
   const [sectionDir, setSectionDir] = useState<"forward" | "backward">("forward");
+  const [isSaving, setIsSaving] = useState(false);
   const [modalState, setModalState] = useState<{
     kind: "error" | "success";
     title: string;
     message: string;
   } | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    fetchExerciseConfigApi<Partial<ExerciseConfigData>>()
+      .then((remote) => {
+        if (cancelled || !remote) return;
+        const merged: ExerciseConfigData = {
+          ...DEFAULT_EXERCISE_CONFIG,
+          ...remote,
+          rigType: normalizeRigType(remote.rigType),
+          chokeKillLineUnit: normalizeUnit(remote.chokeKillLineUnit),
+          flowNippleUnit: normalizeUnit(remote.flowNippleUnit),
+        };
+        setConfig(merged);
+        saveExerciseConfig(merged);
+      })
+      .catch(() => {
+        // Keep cached configuration if backend is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   function updateField<K extends keyof ExerciseConfigData>(
     key: K,
@@ -314,13 +339,26 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
     });
   }
 
-  function handleSaveConfig() {
+  async function handleSaveConfig() {
     saveExerciseConfig(config);
-    setModalState({
-      kind: "success",
-      title: "Exercise Configuration Saved",
-      message: `Saved configuration for ${config.rigType || "No Rig Selected"} (${formatNumberDisplay(config.tvdFt)} ft TVD, ${config.mudWeightPpg} ppg mud weight). Ready for student simulation sessions.`,
-    });
+    setIsSaving(true);
+    try {
+      await saveExerciseConfigApi(config);
+      setModalState({
+        kind: "success",
+        title: "Exercise Configuration Saved",
+        message: `Saved to MariaDB for ${config.rigType || "No Rig Selected"} (${formatNumberDisplay(config.tvdFt)} ft TVD, ${config.mudWeightPpg} ppg mud weight). Ready for student simulation sessions.`,
+      });
+    } catch (err) {
+      const message = err instanceof Error ? err.message : "Failed to save configuration.";
+      setModalState({
+        kind: "error",
+        title: "Save Failed",
+        message,
+      });
+    } finally {
+      setIsSaving(false);
+    }
   }
 
   const currentSectionMeta =
@@ -770,9 +808,10 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
                 type="button"
                 id="excfg-save-section-btn"
                 className="dash-btn-primary"
+                disabled={isSaving}
                 onClick={handleSaveConfig}
               >
-                Save Configuration
+                {isSaving ? "Saving..." : "Save Configuration"}
               </button>
             </div>
           </div>

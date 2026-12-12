@@ -4,20 +4,20 @@ import { InstructorDashboardPage } from "./pages/InstructorDashboardPage";
 import { LoginPage } from "./pages/LoginPage";
 import { StudentSimulatorPage } from "./pages/StudentSimulatorPage";
 import { StudentTokenPage } from "./pages/StudentTokenPage";
-import { clearSession, loadSession, type AuthSession } from "./services/mockAuth";
+import { loadStoredAuth, logoutApi, type StoredAuth } from "./services/api";
 
 type AuthView = "login" | "student-token";
 
 export function App() {
   const [view, setView] = useState<AuthView>("login");
-  const [session, setSession] = useState<AuthSession | null>(() => loadSession());
+  const [auth, setAuth] = useState<StoredAuth | null>(() => loadStoredAuth());
 
   useEffect(() => {
-    if (session?.role === "instructor") {
+    if (auth?.session.role === "instructor") {
       document.title = "Dashboard | DrillSim-ZR v.1.0";
       return;
     }
-    if (session?.role === "student") {
+    if (auth?.session.role === "student") {
       document.title = "Student Page | DrillSim-ZR v.1.0";
       return;
     }
@@ -25,20 +25,26 @@ export function App() {
       view === "login"
         ? "Login | DrillSim-ZR v.1.0"
         : "Student Access | DrillSim-ZR v.1.0";
-  }, [session, view]);
+  }, [auth, view]);
 
-  function handleLogout() {
-    clearSession();
-    setSession(null);
+  async function handleLogout() {
+    await logoutApi();
+    setAuth(null);
     setView("login");
   }
 
-  if (session?.role === "instructor") {
-    return <InstructorDashboardPage session={session} onLogout={handleLogout} />;
+  if (auth?.session.role === "instructor") {
+    return <InstructorDashboardPage session={auth.session} onLogout={handleLogout} />;
   }
 
-  if (session?.role === "student") {
-    return <StudentSimulatorPage onLogout={handleLogout} />;
+  if (auth?.session.role === "student") {
+    return (
+      <StudentSimulatorPage
+        sessionId={auth.simSessionId}
+        studentLabel={auth.session.displayName}
+        onLogout={handleLogout}
+      />
+    );
   }
 
   return (
@@ -48,14 +54,14 @@ export function App() {
         <LoginPage
           isActive={view === "login"}
           onSelectStudent={() => setView("student-token")}
-          onLoginSuccess={(nextSession) => setSession(nextSession)}
+          onLoginSuccess={(nextAuth) => setAuth(nextAuth)}
         />
       }
       studentPanel={
         <StudentTokenPage
           isActive={view === "student-token"}
           onBackToLogin={() => setView("login")}
-          onTokenSuccess={(nextSession) => setSession(nextSession)}
+          onTokenSuccess={(nextAuth) => setAuth(nextAuth)}
         />
       }
     />

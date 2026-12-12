@@ -8,16 +8,25 @@ import {
   CHART_TOTALS,
   DEFAULT_ACTIVITIES,
   KPI_BY_PERIOD,
-  generateTokenCode,
   loadTokens,
-  resetTokens,
   saveTokens,
+  type ActivityRecord,
   type ActivityStatus,
   type AuthSession,
   type ChartMode,
   type DashboardPeriod,
   type StudentTokenRecord,
 } from "../services/mockAuth";
+import {
+  createTokenApi,
+  fetchActivitiesApi,
+  fetchScenariosApi,
+  fetchTokensApi,
+  resetTokensApi,
+  toggleScenarioApi,
+  toggleTokenApi,
+  type ScenarioPreset,
+} from "../services/api";
 
 type NavTabId =
   | "home"
@@ -47,15 +56,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: "reports", label: "Reports", group: "management" },
   { id: "settings", label: "Settings", group: "management" },
 ];
-
-interface ScenarioPreset {
-  id: string;
-  name: string;
-  depthFt: string;
-  mudWeightPpg: string;
-  difficulty: string;
-  enabled: boolean;
-}
 
 const DEFAULT_SCENARIOS: ScenarioPreset[] = [
   {
@@ -214,6 +214,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   const [activitySearch, setActivitySearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ActivityStatus>("All");
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [activities, setActivities] = useState<ActivityRecord[]>(DEFAULT_ACTIVITIES);
 
   const [scenarios, setScenarios] = useState<ScenarioPreset[]>(DEFAULT_SCENARIOS);
   const [rigEnv, setRigEnv] = useState<"onshore" | "offshore">("onshore");
@@ -221,6 +222,26 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   const [infoModal, setInfoModal] = useState<{ title: string; message: string } | null>(null);
 
   const sidebarSearchRef = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    Promise.all([fetchTokensApi(), fetchScenariosApi(), fetchActivitiesApi()])
+      .then(([remoteTokens, remoteScenarios, remoteActivities]) => {
+        if (cancelled) return;
+        setTokens(remoteTokens);
+        saveTokens(remoteTokens);
+        setScenarios(remoteScenarios);
+        if (remoteActivities.length > 0) {
+          setActivities(remoteActivities);
+        }
+      })
+      .catch(() => {
+        // Keep local defaults if backend is temporarily unreachable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -252,7 +273,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     setActiveTab(tabHistory[nextIndex]);
   }
 
-  function handleResetData() {
+  async function handleResetData() {
     setPeriod("month");
     setChartMode("monthly");
     setSelectedBarIndex(2);
@@ -262,17 +283,32 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     setSelectedIds([]);
     setScenarios(DEFAULT_SCENARIOS);
     setRigEnv("onshore");
-    setTokens(resetTokens());
+    try {
+      const freshTokens = await resetTokensApi();
+      setTokens(freshTokens);
+      saveTokens(freshTokens);
+    } catch (err) {
+      setInfoModal({
+        title: "Reset Failed",
+        message: err instanceof Error ? err.message : "Could not reset tokens in MariaDB.",
+      });
+    }
   }
 
-  function handleToggleTokenStatus(tokenId: string) {
-    setTokens((prev) => {
-      const updated = prev.map((item) =>
-        item.id === tokenId ? { ...item, active: !item.active } : item
-      );
-      saveTokens(updated);
-      return updated;
-    });
+  async function handleToggleTokenStatus(tokenId: string) {
+    try {
+      const updated = await toggleTokenApi(tokenId);
+      setTokens((prev) => {
+        const next = prev.map((item) => (item.id === tokenId ? updated : item));
+        saveTokens(next);
+        return next;
+      });
+    } catch (err) {
+      setInfoModal({
+        title: "Update Failed",
+        message: err instanceof Error ? err.message : "Unable to update token status.",
+      });
+    }
   }
 
   function handleCopyToken(token: StudentTokenRecord) {
@@ -285,21 +321,21 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     }, 1500);
   }
 
-  function handleCreateToken(groupLabel: string, maxStudents: number) {
-    const newRecord: StudentTokenRecord = {
-      id: `tok-${Date.now()}`,
-      groupLabel,
-      code: generateTokenCode(groupLabel),
-      usedCount: 0,
-      maxStudents,
-      active: true,
-    };
-    setTokens((prev) => {
-      const updated = [newRecord, ...prev];
-      saveTokens(updated);
-      return updated;
-    });
-    setCreateTokenOpen(false);
+  async function handleCreateToken(groupLabel: string, maxStudents: number) {
+    try {
+      const newRecord = await createTokenApi(groupLabel, maxStudents);
+      setTokens((prev) => {
+        const updated = [newRecord, ...prev];
+        saveTokens(updated);
+        return updated;
+      });
+      setCreateTokenOpen(false);
+    } catch (err) {
+      setInfoModal({
+        title: "Create Token Failed",
+        message: err instanceof Error ? err.message : "Unable to create access token.",
+      });
+    }
   }
 
   function handleChartModeChange(mode: ChartMode) {
@@ -307,10 +343,16 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     setSelectedBarIndex(mode === "monthly" ? 2 : 5);
   }
 
-  function handleToggleScenario(id: string) {
-    setScenarios((prev) =>
-      prev.map((sc) => (sc.id === id ? { ...sc, enabled: !sc.enabled } : sc))
-    );
+  async function handleToggleScenario(id: string) {
+    try {
+      const updated = await toggleScenarioApi(id);
+      setScenarios((prev) => prev.map((sc) => (sc.id === id ? updated : sc)));
+    } catch (err) {
+      setInfoModal({
+        title: "Scenario Update Failed",
+        message: err instanceof Error ? err.message : "Unable to update scenario status.",
+      });
+    }
   }
 
   const normalizedSidebarQuery = sidebarQuery.trim().toLowerCase();
@@ -326,7 +368,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
 
   const filteredActivities = useMemo(() => {
     const combinedQuery = (activitySearch || sidebarQuery).trim().toLowerCase();
-    return DEFAULT_ACTIVITIES.filter((act) => {
+    return activities.filter((act) => {
       if (statusFilter !== "All" && act.status !== statusFilter) return false;
       if (!combinedQuery) return true;
       return (
@@ -335,7 +377,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
         act.traineeLabel.toLowerCase().includes(combinedQuery)
       );
     });
-  }, [activitySearch, sidebarQuery, statusFilter]);
+  }, [activities, activitySearch, sidebarQuery, statusFilter]);
 
   const kpi = KPI_BY_PERIOD[period];
   const chartBars = CHART_DATA[chartMode];
