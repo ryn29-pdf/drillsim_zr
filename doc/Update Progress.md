@@ -11,5 +11,3 @@ git clone https://github.com/ryn29-pdf/drillsim_zr.git
 cd drillsim_zr
 
 Copy-Item .env.example .env
-
-powershell -ExecutionPolicy Bypass -File .\scripts\auto-commit.ps1 -Once
