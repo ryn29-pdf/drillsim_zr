@@ -4,5 +4,5 @@ Format :
 
 Date | Content Update | Name
 
-git config user.name "NamaTeman"
-git config user.email "email-github-teman@example.com"
+git config --global user.name "bukanbinatang"
+git config --global user.email "bukanbinat4ng@gmail.com"
