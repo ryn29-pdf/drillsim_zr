@@ -1,7 +1,5 @@
-# Dokumentasi DrillSim-ZR
+# Update Progress Coding
 
-Dokumentasi teknis project berada di folder ini.
+Format :
 
-Test Update Riyan 00.43
-
-Test Update Riyan 00.47
+Date | Content Update | Name
