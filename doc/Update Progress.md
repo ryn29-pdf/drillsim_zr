@@ -17,3 +17,8 @@ git pull --rebase --autostash origin main
 git clone https://github.com/ryn29-pdf/drillsim_zr.git D:\drillsim_zr
 Set-Location D:\drillsim_zr
 git status
+
+
+Copy-Item .env.example .env
+powershell -ExecutionPolicy Bypass -File .\scripts\auto-commit.ps1 -Once
+powershell -ExecutionPolicy Bypass -File .\scripts\auto-commit.ps1
