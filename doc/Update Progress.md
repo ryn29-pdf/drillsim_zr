@@ -7,4 +7,4 @@ Format :
 
 Date | Content Update | Name
 
-http://localhost:5173/
+http://localhost:5173
