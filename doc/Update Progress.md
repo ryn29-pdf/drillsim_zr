@@ -11,3 +11,5 @@ git clone https://github.com/ryn29-pdf/drillsim_zr.git
 cd drillsim_zr
 
 Copy-Item .env.example .env
+
+git pull --rebase --autostash origin main
