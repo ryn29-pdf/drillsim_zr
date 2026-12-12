@@ -20,5 +20,4 @@ To update antislop later: `npx antislop-ai --update`, or run `npx antislop-ai` a
 - Setelah tugas selesai dan verifikasi lolos, commit dan push tanpa bertanya: `git add -A`, commit dengan pesan Conventional Commits, lalu `git push origin main`.
 - Jangan commit `.env`, dump database, `node_modules`, `dist`, atau `target`.
 - Jika pull atau push gagal karena konflik, berhenti dan laporkan. Jangan pernah memakai `git push --force`.
-- Untuk auto-commit berkala, jalankan `powershell -ExecutionPolicy Bypass -File scripts/auto-commit.ps1`.
-- `scripts/auto-sync.ps1` adalah watcher milik tim: ia menarik update dan menjalankan frontend/backend, bukan melakukan commit.
+- Untuk auto-commit & auto-sync berkala (pull, commit, push setiap 5 detik), jalankan `powershell -ExecutionPolicy Bypass -File scripts/auto-commit.ps1`.
