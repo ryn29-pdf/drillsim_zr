@@ -13,8 +13,5 @@ cargo run -p drillsim-backend
 Set-Location D:\drillsim_zr\frontend
 npm run dev
 
-Format :
-
-Date | Content Update | Name
-
+4.
 http://localhost:5173
