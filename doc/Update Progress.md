@@ -12,10 +12,6 @@ cargo run -p drillsim-backend
 
 3. Frontend (React + Vite)
 Set-Location D:\drillsim_zr\frontend
-=======
-2. 
->>>>>>> Stashed changes
-npm run dev
 
 4. Buka Web Simulator
 http://localhost:5173
