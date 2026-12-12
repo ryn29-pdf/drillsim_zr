@@ -6,3 +6,6 @@ Date | Content Update | Name
 
 git config --global user.name "bukanbinatang"
 git config --global user.email "bukanbinat4ng@gmail.com"
+
+git clone https://github.com/ryn29-pdf/drillsim_zr.git
+cd drillsim_zr
