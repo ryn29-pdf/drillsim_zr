@@ -43,7 +43,7 @@ export function SuperChokeConsole({ callbacks }: SuperChokeConsoleProps) {
       <div
         ref={stageRef}
         aria-label="Super Choke Simulator Console"
-        className="super-choke-stage relative w-full max-w-[1024px] aspect-[16/9] rounded-xl overflow-hidden bg-[#F7830C] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
+        className="super-choke-stage relative w-full max-w-[calc((100dvh-96px)*16/9)] aspect-[16/9] rounded-xl overflow-hidden bg-[#F7830C] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
       />
     </div>
   );

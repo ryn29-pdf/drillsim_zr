@@ -209,13 +209,6 @@ export function StudentSimulatorPage({
   const currentModule =
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
 
-  const alarmClass =
-    telemetry?.alarm_level === "critical"
-      ? "sim-alarm--critical"
-      : telemetry?.alarm_level === "warning"
-        ? "sim-alarm--warning"
-        : "sim-alarm--normal";
-
   return (
     <div className="sim-shell">
       <header className="sim-topbar">
@@ -306,7 +299,7 @@ export function StudentSimulatorPage({
         </div>
       </header>
 
-      <main className="sim-main">
+      <main className={`sim-main${activeModule === "super-choke" ? " sim-main--console" : ""}`}>
         <div
           key={activeModule}
           id="sim-view-stage"
@@ -314,51 +307,10 @@ export function StudentSimulatorPage({
         >
           {activeModule === "dashboard" ? (
             <SimulatorHomeCard headingId="student-page-heading" />
+          ) : activeModule === "super-choke" ? (
+            <SuperChokeConsole />
           ) : (
-            <section className="sim-module-card sim-module-card--console" aria-labelledby="student-page-heading">
-              <div className="sim-console-head">
-                <div className="sim-console-title-row">
-                  <div className="sim-module-badge sim-module-badge--sm">
-                    <img
-                      src={currentModule.icon}
-                      alt=""
-                      aria-hidden="true"
-                      className="sim-module-badge-icon"
-                    />
-                  </div>
-                  <div className="sim-console-headings">
-                    <h1 id="student-page-heading" className="sim-module-heading sim-console-h1">
-                      {currentModule.label}
-                    </h1>
-                    <p className="sim-module-subtitle sim-console-sub">
-                      {currentModule.subtitle}
-                    </p>
-                  </div>
-                </div>
-
-                <button
-                  type="button"
-                  id="sim-back-dashboard-btn"
-                  className="sim-back-btn sim-back-btn--inline"
-                  onClick={() => selectModule("dashboard")}
-                >
-                  <svg
-                    width="16"
-                    height="16"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth="2"
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                    aria-hidden="true"
-                  >
-                    <polyline points="15 18 9 12 15 6" />
-                  </svg>
-                  <span>Dashboard</span>
-                </button>
-              </div>
-
+            <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
               {error && (
                 <div className="sim-alarm-banner sim-alarm--critical" role="alert">
                   <span>{error}</span>
@@ -368,34 +320,12 @@ export function StudentSimulatorPage({
                 </div>
               )}
 
-              {activeModule === "super-choke" ? (
-                <div className="sim-console-body">
-                  {telemetry && (
-                    <div className={`sim-alarm-banner ${alarmClass}`} role="status">
-                      <span>
-                        T+{fmt(telemetry.sim_time_sec, 1)}s | {telemetry.alarm_message}
-                      </span>
-                      <span className="sim-alarm-tag">
-                        {telemetry.paused ? "PAUSED" : telemetry.well_shut_in ? "SHUT-IN" : "RUNNING"}
-                      </span>
-                    </div>
-                  )}
-                  <SuperChokeConsole />
-                </div>
-              ) : !telemetry ? (
+              {!telemetry ? (
                 <div className="sim-loading-box" role="status">
                   Connecting to Rust simulator core for session {sessionId || "demo-session"}...
                 </div>
               ) : (
                 <>
-                  <div className={`sim-alarm-banner ${alarmClass}`} role="status">
-                    <span>
-                      T+{fmt(telemetry.sim_time_sec, 1)}s | {telemetry.alarm_message}
-                    </span>
-                    <span className="sim-alarm-tag">
-                      {telemetry.paused ? "PAUSED" : telemetry.well_shut_in ? "SHUT-IN" : "RUNNING"}
-                    </span>
-                  </div>
 
                   {activeModule === "mudpump" && (
                     <div className="sim-console-body">
