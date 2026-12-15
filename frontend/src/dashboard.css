@@ -10,6 +10,16 @@
   overflow-x: clip;
 }
 
+.sim-shell--console {
+  height: 100dvh;
+  max-height: 100dvh;
+  overflow: hidden;
+}
+
+.sim-shell--console .sim-topbar {
+  flex-shrink: 0;
+}
+
 .sim-shell::before {
   content: "";
   position: fixed;
@@ -197,7 +207,10 @@
 }
 
 .sim-main--console {
-  padding: 12px 16px;
+  flex: 1 1 0;
+  min-height: 0;
+  padding: 8px 12px;
+  overflow: hidden;
 }
 
 .sim-stage {
@@ -208,6 +221,11 @@
 
 .sim-stage--wide {
   max-width: 100%;
+  height: 100%;
+  min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
 }
 
 .sim-stage--forward {

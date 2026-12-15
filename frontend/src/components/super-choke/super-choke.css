@@ -1,3 +1,12 @@
+.super-choke-fit {
+  container-type: size;
+}
+
+.super-choke-stage {
+  width: min(100cqw, calc(100cqh * 16 / 9));
+  height: min(100cqh, calc(100cqw * 9 / 16));
+}
+
 .super-choke-stage,
 .super-choke-stage * {
   user-select: none;

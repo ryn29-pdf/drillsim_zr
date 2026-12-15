@@ -210,7 +210,7 @@ export function StudentSimulatorPage({
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
 
   return (
-    <div className="sim-shell">
+    <div className={`sim-shell${activeModule === "super-choke" ? " sim-shell--console" : ""}`}>
       <header className="sim-topbar">
         <div className="sim-nav-rail" role="tablist" aria-label="Simulator modules">
           {STUDENT_MODULES.map((mod, index) => {
