@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
+import { SuperChokeConsole } from "../components/super-choke/SuperChokeConsole";
 import {
   useSimSession,
   type BopValve,
@@ -309,7 +310,7 @@ export function StudentSimulatorPage({
         <div
           key={activeModule}
           id="sim-view-stage"
-          className={`sim-stage sim-stage--${transitionDir}`}
+          className={`sim-stage sim-stage--${transitionDir}${activeModule === "super-choke" ? " sim-stage--wide" : ""}`}
         >
           {activeModule === "dashboard" ? (
             <SimulatorHomeCard headingId="student-page-heading" />
@@ -367,7 +368,21 @@ export function StudentSimulatorPage({
                 </div>
               )}
 
-              {!telemetry ? (
+              {activeModule === "super-choke" ? (
+                <div className="sim-console-body">
+                  {telemetry && (
+                    <div className={`sim-alarm-banner ${alarmClass}`} role="status">
+                      <span>
+                        T+{fmt(telemetry.sim_time_sec, 1)}s | {telemetry.alarm_message}
+                      </span>
+                      <span className="sim-alarm-tag">
+                        {telemetry.paused ? "PAUSED" : telemetry.well_shut_in ? "SHUT-IN" : "RUNNING"}
+                      </span>
+                    </div>
+                  )}
+                  <SuperChokeConsole />
+                </div>
+              ) : !telemetry ? (
                 <div className="sim-loading-box" role="status">
                   Connecting to Rust simulator core for session {sessionId || "demo-session"}...
                 </div>
@@ -588,72 +603,6 @@ export function StudentSimulatorPage({
                             })
                           }
                         />
-                      </div>
-                    </div>
-                  )}
-
-                  {activeModule === "super-choke" && (
-                    <div className="sim-console-body">
-                      <div className="sim-metrics-grid">
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Remote Mode</span>
-                          <strong className="sim-metric-val">
-                            {telemetry.super_choke_remote ? "Active" : "Standby"}
-                          </strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Drillpipe Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.drillpipe_pressure_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Casing Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.casing_pressure_psi, 0)} psi</strong>
-                        </div>
-                      </div>
-
-                      <div className="sim-controls-stack">
-                        <div className="sim-slider-row">
-                          <label htmlFor="super-choke-pct" className="sim-slider-label">
-                            Remote Choke Lever ({fmt(telemetry.choke_opening_pct, 0)}% Open)
-                          </label>
-                          <input
-                            id="super-choke-pct"
-                            type="range"
-                            min={0}
-                            max={100}
-                            step={2}
-                            value={telemetry.choke_opening_pct}
-                            className="sim-range"
-                            onChange={(e) =>
-                              sendCommand({
-                                type: "set_super_choke_mode",
-                                payload: {
-                                  remote_active: true,
-                                  opening_percent: Number(e.target.value),
-                                },
-                              })
-                            }
-                          />
-                        </div>
-
-                        <div className="sim-action-row">
-                          <button
-                            type="button"
-                            id="super-choke-toggle"
-                            className="dash-btn-secondary"
-                            onClick={() =>
-                              sendCommand({
-                                type: "set_super_choke_mode",
-                                payload: {
-                                  remote_active: !telemetry.super_choke_remote,
-                                  opening_percent: telemetry.choke_opening_pct,
-                                },
-                              })
-                            }
-                          >
-                            {telemetry.super_choke_remote ? "Disable Remote Control" : "Enable Remote Control"}
-                          </button>
-                        </div>
                       </div>
                     </div>
                   )}

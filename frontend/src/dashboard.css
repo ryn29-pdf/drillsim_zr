@@ -202,6 +202,10 @@
   will-change: transform, opacity;
 }
 
+.sim-stage--wide {
+  max-width: 1120px;
+}
+
 .sim-stage--forward {
   animation: simStageForward 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
 }
