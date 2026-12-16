@@ -38,13 +38,13 @@ async fn seed_defaults(pool: &MySqlPool) -> Result<(), sqlx::Error> {
         let instructor_hash = hash_password("drillsim123").expect("hash instructor password");
 
         sqlx::query(
-            "INSERT INTO users (id, username, display_name, password_hash, role) VALUES (?, ?, ?, ?, ?), (?, ?, ?, ?, ?)",
+            "INSERT INTO users (id, username, display_name, password_hash, role_id, active) VALUES (?, ?, ?, ?, ?, TRUE), (?, ?, ?, ?, ?, TRUE)",
         )
         .bind("usr-admin")
         .bind("admin")
         .bind("Lead Instructor")
         .bind(admin_hash)
-        .bind("instructor")
+        .bind("admin")
         .bind("usr-instructor")
         .bind("instructor")
         .bind("Drilling Instructor")
@@ -53,10 +53,10 @@ async fn seed_defaults(pool: &MySqlPool) -> Result<(), sqlx::Error> {
         .execute(pool)
         .await?;
 
-        info!("seeded default instructor users (admin / instructor)");
+        info!("seeded default accounts (admin / instructor)");
     }
 
-    let token_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM student_tokens")
+    let token_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM tokens")
         .fetch_one(pool)
         .await?;
 
@@ -69,7 +69,7 @@ async fn seed_defaults(pool: &MySqlPool) -> Result<(), sqlx::Error> {
         ];
         for (id, group_label, code, used_count, max_students, active) in defaults {
             sqlx::query(
-                "INSERT INTO student_tokens (id, group_label, code, used_count, max_students, active) VALUES (?, ?, ?, ?, ?, ?)",
+                "INSERT INTO tokens (id, group_label, code, used_count, max_students, active, allowed_ip) VALUES (?, ?, ?, ?, ?, ?, '127.0.0.1')",
             )
             .bind(id)
             .bind(group_label)
@@ -80,7 +80,7 @@ async fn seed_defaults(pool: &MySqlPool) -> Result<(), sqlx::Error> {
             .execute(pool)
             .await?;
         }
-        info!("seeded default student_tokens");
+        info!("seeded default access tokens");
     }
 
     let scenario_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM scenarios")

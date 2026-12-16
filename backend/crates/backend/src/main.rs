@@ -17,7 +17,7 @@ use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
-    routes::{auth, scenarios, tokens, ws},
+    routes::{accounts, auth, scenarios, tokens, ws},
     session::SessionManager,
     state::AppState,
 };
@@ -78,13 +78,18 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let app = Router::new()
         .route("/api/health", get(health_check))
-        .route("/api/auth/login", post(auth::login_instructor))
+        .route("/api/auth/login", post(auth::login))
         .route("/api/auth/student-token", post(auth::login_student_token))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::get_me))
+        .route(
+            "/api/accounts",
+            get(accounts::list_accounts).post(accounts::create_account),
+        )
         .route("/api/tokens", get(tokens::list_tokens).post(tokens::create_token))
         .route("/api/tokens/reset", post(tokens::reset_tokens))
         .route("/api/tokens/{id}/toggle", patch(tokens::toggle_token))
+        .route("/api/tokens/{id}/ip", patch(tokens::update_token_ip))
         .route("/api/scenarios", get(scenarios::list_scenarios))
         .route("/api/scenarios/{id}/toggle", patch(scenarios::toggle_scenario))
         .route("/api/activities", get(scenarios::list_activities))
@@ -100,7 +105,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
 
     let listener = tokio::net::TcpListener::bind(addr).await?;
     info!("drillsim-backend listening on http://{}", addr);
-    axum::serve(listener, app).await?;
+    axum::serve(listener, app.into_make_service_with_connect_info::<SocketAddr>()).await?;
 
     Ok(())
 }
