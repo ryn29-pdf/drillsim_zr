@@ -1,4 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
+import { CampusesPanel } from "../components/CampusesPanel";
 import { CreateTokenModal } from "../components/CreateTokenModal";
 import { EditTokenIpModal } from "../components/EditTokenIpModal";
 import { ExerciseConfigPanel } from "../components/ExerciseConfigPanel";
@@ -35,6 +36,7 @@ type NavTabId =
   | "dashboard"
   | "exercise-config"
   | "students"
+  | "campuses"
   | "scenarios"
   | "tokens"
   | "sessions"
@@ -45,6 +47,7 @@ interface NavItem {
   id: NavTabId;
   label: string;
   group: "primary" | "management";
+  adminOnly?: boolean;
 }
 
 const NAV_ITEMS: NavItem[] = [
@@ -52,12 +55,15 @@ const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Dashboard", group: "primary" },
   { id: "exercise-config", label: "Exercise Config", group: "primary" },
   { id: "students", label: "Students", group: "primary" },
+  { id: "campuses", label: "Campuses", group: "primary", adminOnly: true },
   { id: "scenarios", label: "Scenarios", group: "primary" },
   { id: "tokens", label: "Access Tokens", group: "primary" },
   { id: "sessions", label: "Sessions", group: "management" },
   { id: "reports", label: "Reports", group: "management" },
   { id: "settings", label: "Settings", group: "management" },
 ];
+
+const INSTRUCTOR_TOKEN_LIMIT = 10;
 
 const DEFAULT_SCENARIOS: ScenarioPreset[] = [
   {
@@ -153,6 +159,16 @@ function renderNavIcon(id: NavTabId) {
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
       );
+    case "campuses":
+      return (
+        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+          <path d="M3 21h18" />
+          <path d="M5 21V7l7-4 7 4v14" />
+          <path d="M9 21v-6h6v6" />
+          <path d="M9 10h.01" />
+          <path d="M15 10h.01" />
+        </svg>
+      );
     case "scenarios":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -215,6 +231,13 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
   const [createTokenOpen, setCreateTokenOpen] = useState(false);
   const [editingToken, setEditingToken] = useState<StudentTokenRecord | null>(null);
+
+  const isInstructor = session.role === "instructor";
+  const ownedTokenCount = isInstructor
+    ? tokens.filter((token) => token.createdBy === session.identifier).length
+    : 0;
+  const instructorTokenLimitReached =
+    isInstructor && ownedTokenCount >= INSTRUCTOR_TOKEN_LIMIT;
 
   const [activitySearch, setActivitySearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ActivityStatus>("All");
@@ -376,12 +399,16 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   }
 
   const normalizedSidebarQuery = sidebarQuery.trim().toLowerCase();
+  const roleVisibleNavItems = useMemo(
+    () => NAV_ITEMS.filter((item) => !item.adminOnly || isAdmin),
+    [isAdmin]
+  );
   const visibleNavItems = useMemo(() => {
-    if (!normalizedSidebarQuery) return NAV_ITEMS;
-    return NAV_ITEMS.filter((item) =>
+    if (!normalizedSidebarQuery) return roleVisibleNavItems;
+    return roleVisibleNavItems.filter((item) =>
       item.label.toLowerCase().includes(normalizedSidebarQuery)
     );
-  }, [normalizedSidebarQuery]);
+  }, [normalizedSidebarQuery, roleVisibleNavItems]);
 
   const primaryNav = visibleNavItems.filter((item) => item.group === "primary");
   const managementNav = visibleNavItems.filter((item) => item.group === "management");
@@ -459,6 +486,9 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
 
             <div className="dash-token-code">{tok.code}</div>
             <div className="dash-token-quota">Allowed IP: {tok.allowedIp}</div>
+            {tok.createdBy && (
+              <div className="dash-token-quota">Created by: {tok.createdBy}</div>
+            )}
 
             <div className="dash-token-actions">
               <button
@@ -708,12 +738,25 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
             <p className="dash-promo-desc">
               Generate IP-locked cohort tokens for direct simulator access.
             </p>
+            {isInstructor && (
+              <p className="dash-promo-desc" role="status">
+                {instructorTokenLimitReached
+                  ? `Token limit reached (${ownedTokenCount} / ${INSTRUCTOR_TOKEN_LIMIT}).`
+                  : `${ownedTokenCount} of ${INSTRUCTOR_TOKEN_LIMIT} instructor tokens used.`}
+              </p>
+            )}
             <div className="dash-promo-actions">
               <button
                 type="button"
                 id="sidebar-new-token-btn"
                 className="dash-btn-primary dash-btn-full"
                 onClick={() => setCreateTokenOpen(true)}
+                disabled={instructorTokenLimitReached}
+                title={
+                  instructorTokenLimitReached
+                    ? "Instructor token limit reached"
+                    : undefined
+                }
               >
                 New Token
               </button>
@@ -792,8 +835,9 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               onClick={() =>
                 setInfoModal({
                   title: `DrillSim-ZR ${isAdmin ? "Admin" : "Instructor"} Guide`,
-                  message:
-                    "Use Access Tokens to issue IP-locked quick-access codes. Students enter the simulator with a token from its registered IP address.",
+                  message: isAdmin
+                    ? "Create campuses in Campuses and configure instructor accounts up to each campus limit. Use Access Tokens to issue IP-locked quick-access codes."
+                    : "Use Access Tokens to issue IP-locked quick-access codes. Each instructor can create up to 10 tokens.",
                 })
               }
             >
@@ -852,6 +896,12 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               id="topbar-new-token-btn"
               className="dash-btn-primary"
               onClick={() => setCreateTokenOpen(true)}
+              disabled={instructorTokenLimitReached}
+              title={
+                instructorTokenLimitReached
+                  ? "Instructor token limit reached"
+                  : undefined
+              }
             >
               + New Token
             </button>
@@ -1001,13 +1051,25 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                   <div className="dash-panel-head">
                     <div>
                       <h2 className="dash-panel-title">Access Tokens</h2>
-                      <p className="dash-panel-sub">Active cohort access codes</p>
+                      <p className="dash-panel-sub">
+                        {isInstructor
+                          ? instructorTokenLimitReached
+                            ? `Token limit reached (${ownedTokenCount} / ${INSTRUCTOR_TOKEN_LIMIT}).`
+                            : `${ownedTokenCount} of ${INSTRUCTOR_TOKEN_LIMIT} instructor tokens used`
+                          : "Active cohort access codes"}
+                      </p>
                     </div>
                     <button
                       type="button"
                       id="add-token-btn"
                       className="dash-btn-primary"
                       onClick={() => setCreateTokenOpen(true)}
+                      disabled={instructorTokenLimitReached}
+                      title={
+                        instructorTokenLimitReached
+                          ? "Instructor token limit reached"
+                          : undefined
+                      }
                     >
                       + Add New
                     </button>
@@ -1114,6 +1176,9 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                   <h1 className="dash-page-title">Access Tokens</h1>
                   <p className="dash-page-subtitle">
                     Create, copy, or toggle student quick-access tokens ({tokens.length} total).
+                    {isInstructor
+                      ? ` You have created ${ownedTokenCount} of ${INSTRUCTOR_TOKEN_LIMIT} tokens.`
+                      : ""}
                   </p>
                 </div>
                 <button
@@ -1121,10 +1186,21 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                   id="add-token-page-btn"
                   className="dash-btn-primary"
                   onClick={() => setCreateTokenOpen(true)}
+                  disabled={instructorTokenLimitReached}
+                  title={
+                    instructorTokenLimitReached
+                      ? "Instructor token limit reached"
+                      : undefined
+                  }
                 >
                   + Add New
                 </button>
               </div>
+              {instructorTokenLimitReached && (
+                <p className="dash-modal-error" role="status">
+                  You have reached the {INSTRUCTOR_TOKEN_LIMIT}-token limit for instructors.
+                </p>
+              )}
               {renderTokenGrid(tokens)}
             </section>
           )}
@@ -1142,6 +1218,12 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                   type="button"
                   className="dash-btn-primary"
                   onClick={() => setCreateTokenOpen(true)}
+                  disabled={instructorTokenLimitReached}
+                  title={
+                    instructorTokenLimitReached
+                      ? "Instructor token limit reached"
+                      : undefined
+                  }
                 >
                   + Add Token
                 </button>
@@ -1149,6 +1231,8 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               {renderActivitiesCard("Enrolled Trainee Activity")}
             </>
           )}
+
+          {activeTab === "campuses" && isAdmin && <CampusesPanel />}
 
           {activeTab === "scenarios" && (
             <section className="dash-panel" aria-label="Well Control Scenarios">
