@@ -1,3 +1,5 @@
+use std::borrow::Cow;
+
 use argon2::{
     password_hash::{PasswordHasher, SaltString},
     Argon2,
@@ -8,13 +10,50 @@ use sqlx::{mysql::MySqlPoolOptions, MySqlPool};
 use tracing::info;
 use uuid::Uuid;
 
+const V1_CRLF_CHECKSUM: &[u8] = &[
+    0x01, 0x53, 0x96, 0xca, 0x3f, 0x1f, 0x6c, 0xb1,
+    0x79, 0x93, 0xb1, 0xde, 0xcd, 0xec, 0x14, 0x4d,
+    0xda, 0xbd, 0xf8, 0x3f, 0x1f, 0x26, 0x9d, 0xfe,
+    0xb4, 0xd0, 0x8b, 0xdd, 0xa2, 0x9f, 0x44, 0x4e,
+    0xb1, 0x74, 0xa9, 0x2d, 0x83, 0xa5, 0x7b, 0xd2,
+    0xe9, 0x39, 0xe8, 0x18, 0x0f, 0xf6, 0x15, 0x80,
+];
+
+const V1_LF_CHECKSUM: &[u8] = &[
+    0x59, 0x14, 0x31, 0x4b, 0x74, 0xa7, 0x90, 0x69,
+    0xe0, 0x0c, 0xb7, 0x50, 0x06, 0xfe, 0x34, 0x45,
+    0xc6, 0x89, 0x46, 0x4e, 0xf4, 0x63, 0x18, 0x7b,
+    0x5d, 0xe3, 0x1e, 0xf4, 0x7b, 0xa6, 0x1f, 0xe1,
+    0x51, 0xdf, 0x0c, 0xac, 0x5f, 0xca, 0x50, 0x49,
+    0xd5, 0xe3, 0x95, 0x2d, 0x4c, 0xf3, 0xe1, 0x1d,
+];
+
 pub async fn connect_and_migrate(database_url: &str) -> Result<MySqlPool, sqlx::Error> {
     let pool = MySqlPoolOptions::new()
         .max_connections(10)
         .connect(database_url)
         .await?;
 
-    sqlx::migrate!("./migrations").run(&pool).await?;
+    let mut migrator = sqlx::migrate!("./migrations");
+
+    if let Ok(Some((db_checksum,))) = sqlx::query_as::<_, (Vec<u8>,)>(
+        "SELECT checksum FROM _sqlx_migrations WHERE version = 1",
+    )
+    .fetch_optional(&pool)
+    .await
+    {
+        if db_checksum.as_slice() == V1_CRLF_CHECKSUM || db_checksum.as_slice() == V1_LF_CHECKSUM {
+            let mut migrations = migrator.migrations.into_owned();
+            if let Some(m) = migrations.iter_mut().find(|m| m.version == 1) {
+                if m.checksum.as_ref() == V1_LF_CHECKSUM || m.checksum.as_ref() == V1_CRLF_CHECKSUM {
+                    m.checksum = Cow::Owned(db_checksum);
+                }
+            }
+            migrator.migrations = Cow::Owned(migrations);
+        }
+    }
+
+    migrator.run(&pool).await?;
     seed_defaults(&pool).await?;
     Ok(pool)
 }
