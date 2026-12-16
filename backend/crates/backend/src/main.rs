@@ -17,7 +17,7 @@ use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
-    routes::{accounts, auth, scenarios, tokens, ws},
+    routes::{auth, scenarios, tokens, ws},
     session::SessionManager,
     state::AppState,
 };
@@ -82,10 +82,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/auth/student-token", post(auth::login_student_token))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::get_me))
-        .route(
-            "/api/accounts",
-            get(accounts::list_accounts).post(accounts::create_account),
-        )
         .route("/api/tokens", get(tokens::list_tokens).post(tokens::create_token))
         .route("/api/tokens/reset", post(tokens::reset_tokens))
         .route("/api/tokens/{id}/toggle", patch(tokens::toggle_token))
