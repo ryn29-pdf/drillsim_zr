@@ -20,7 +20,6 @@ pub struct StudentTokenDto {
     pub group_label: String,
     pub code: String,
     pub used_count: i32,
-    pub max_students: i32,
     pub active: bool,
     pub allowed_ip: String,
 }
@@ -29,7 +28,6 @@ pub struct StudentTokenDto {
 #[serde(rename_all = "camelCase")]
 pub struct CreateTokenRequest {
     pub group_label: String,
-    pub max_students: i32,
     pub allowed_ip: String,
 }
 
@@ -91,8 +89,8 @@ pub async fn list_tokens(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
-    let rows: Vec<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens ORDER BY created_at DESC",
+    let rows: Vec<(String, String, String, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens ORDER BY created_at DESC",
     )
     .fetch_all(&state.pool)
     .await
@@ -101,12 +99,11 @@ pub async fn list_tokens(
     let items = rows
         .into_iter()
         .map(
-            |(id, group_label, code, used_count, max_students, active, allowed_ip)| StudentTokenDto {
+            |(id, group_label, code, used_count, active, allowed_ip)| StudentTokenDto {
                 id,
                 group_label,
                 code,
                 used_count,
-                max_students,
                 active,
                 allowed_ip,
             },
@@ -131,12 +128,6 @@ pub async fn create_token(
             "Rig or cohort label is required.",
         ));
     }
-    if !(1..=200).contains(&payload.max_students) {
-        return Err(json_error(
-            StatusCode::BAD_REQUEST,
-            "Student limit must be between 1 and 200.",
-        ));
-    }
 
     let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
     let id = format!("tok-{}", Uuid::new_v4().simple());
@@ -144,12 +135,11 @@ pub async fn create_token(
     let created_by = auth.user_id;
 
     sqlx::query(
-        "INSERT INTO tokens (id, group_label, code, used_count, max_students, active, allowed_ip, created_by) VALUES (?, ?, ?, 0, ?, TRUE, ?, ?)",
+        "INSERT INTO tokens (id, group_label, code, used_count, active, allowed_ip, created_by) VALUES (?, ?, ?, 0, TRUE, ?, ?)",
     )
     .bind(&id)
     .bind(&group_label)
     .bind(&code)
-    .bind(payload.max_students)
     .bind(&allowed_ip)
     .bind(&created_by)
     .execute(&state.pool)
@@ -163,7 +153,6 @@ pub async fn create_token(
             group_label,
             code,
             used_count: 0,
-            max_students: payload.max_students,
             active: true,
             allowed_ip,
         }),
@@ -178,15 +167,15 @@ pub async fn toggle_token(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
-    let existing: Option<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens WHERE id = ?",
+    let existing: Option<(String, String, String, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (id, group_label, code, used_count, max_students, active, allowed_ip) = existing
+    let (id, group_label, code, used_count, active, allowed_ip) = existing
         .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
     let next_active = !active;
@@ -202,7 +191,6 @@ pub async fn toggle_token(
         group_label,
         code,
         used_count,
-        max_students,
         active: next_active,
         allowed_ip,
     }))
@@ -217,15 +205,15 @@ pub async fn update_token_ip(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
-    let existing: Option<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens WHERE id = ?",
+    let existing: Option<(String, String, String, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (id, group_label, code, used_count, max_students, active, _) =
+    let (id, group_label, code, used_count, active, _) =
         existing.ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
     let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
@@ -242,7 +230,6 @@ pub async fn update_token_ip(
         group_label,
         code,
         used_count,
-        max_students,
         active,
         allowed_ip,
     }))
@@ -261,21 +248,20 @@ pub async fn reset_tokens(
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     let defaults = [
-        ("tok-1", "RIG-A1", "DSZR-2026-A104", 18, 25, true),
-        ("tok-2", "RIG-B2", "DSZR-2026-B208", 12, 20, true),
-        ("tok-3", "KICK-04", "DSZR-2026-K412", 9, 15, true),
-        ("tok-4", "BOP-09", "DSZR-2026-P901", 0, 20, false),
+        ("tok-1", "RIG-A1", "DSZR-2026-A104", 18, true),
+        ("tok-2", "RIG-B2", "DSZR-2026-B208", 12, true),
+        ("tok-3", "KICK-04", "DSZR-2026-K412", 9, true),
+        ("tok-4", "BOP-09", "DSZR-2026-P901", 0, false),
     ];
 
-    for (id, group_label, code, used_count, max_students, active) in defaults {
+    for (id, group_label, code, used_count, active) in defaults {
         sqlx::query(
-            "INSERT INTO tokens (id, group_label, code, used_count, max_students, active, allowed_ip, created_by) VALUES (?, ?, ?, ?, ?, ?, '127.0.0.1', NULL)",
+            "INSERT INTO tokens (id, group_label, code, used_count, active, allowed_ip, created_by) VALUES (?, ?, ?, ?, ?, '127.0.0.1', NULL)",
         )
         .bind(id)
         .bind(group_label)
         .bind(code)
         .bind(used_count)
-        .bind(max_students)
         .bind(active)
         .execute(&state.pool)
         .await
