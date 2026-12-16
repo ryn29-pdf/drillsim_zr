@@ -56,6 +56,7 @@ pub struct ApiError {
 pub struct AuthContext {
     pub user_id: Option<String>,
     pub role: String,
+    pub identifier: String,
 }
 
 pub fn json_error(status: StatusCode, msg: impl Into<String>) -> (StatusCode, Json<ApiError>) {
@@ -100,18 +101,22 @@ pub async fn require_auth(
     let token = extract_bearer(headers)
         .ok_or_else(|| json_error(StatusCode::UNAUTHORIZED, "Missing authorization token."))?;
 
-    let row: Option<(Option<String>, String)> = sqlx::query_as(
-        "SELECT user_id, role FROM auth_sessions WHERE token = ?",
+    let row: Option<(Option<String>, String, String)> = sqlx::query_as(
+        "SELECT user_id, role, identifier FROM auth_sessions WHERE token = ?",
     )
     .bind(&token)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (user_id, role) = row
+    let (user_id, role, identifier) = row
         .ok_or_else(|| json_error(StatusCode::UNAUTHORIZED, "Session expired or invalid."))?;
 
-    Ok(AuthContext { user_id, role })
+    Ok(AuthContext {
+        user_id,
+        role,
+        identifier,
+    })
 }
 
 pub async fn login(
