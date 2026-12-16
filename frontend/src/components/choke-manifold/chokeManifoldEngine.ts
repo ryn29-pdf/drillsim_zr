@@ -178,24 +178,12 @@ export function mountChokeManifoldConsole(
 
     placements.reverse();
     for (const p of placements) {
-      if (p.type === ",") {
+      if (p.type !== "digit") {
         createSvgElement(
           "path",
           {
             transform: `matrix(1 0 0 1 ${p.x.toFixed(2)} ${p.y.toFixed(2)})`,
-            d: COMMA_PATH,
-            fill: LCD_YELLOW,
-          },
-          group
-        );
-        continue;
-      }
-      if (p.type === ".") {
-        createSvgElement(
-          "path",
-          {
-            transform: `matrix(1 0 0 1 ${p.x.toFixed(2)} ${p.y.toFixed(2)})`,
-            d: DOT_PATH,
+            d: p.type === "," ? COMMA_PATH : DOT_PATH,
             fill: LCD_YELLOW,
           },
           group
