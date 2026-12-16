@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { BopConsole } from "../components/bop/BopConsole";
-import { ChokeManifoldConsole } from "../components/choke-manifold/ChokeManifoldConsole";
+import { ManifoldScreenConsole } from "../components/manifold-screen/ManifoldScreenConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
 import { SuperChokeConsole } from "../components/super-choke/SuperChokeConsole";
 import { useSimSession } from "../services/simSocket";
@@ -12,7 +12,7 @@ type StudentModuleId =
   | "accumulator"
   | "data"
   | "bop"
-  | "choke-manifold"
+  | "manifold-screen"
   | "super-choke";
 
 interface StudentModuleItem {
@@ -59,10 +59,10 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
   },
   {
-    id: "choke-manifold",
-    label: "ChokeManifold",
-    icon: "/icons/student/choke-manifold.png",
-    subtitle: "Choke line routing, manual choke valves, and standpipe manifold layout.",
+    id: "manifold-screen",
+    label: "Manifold Screen",
+    icon: "/icons/student/manifold-screen.png",
+    subtitle: "Manifold screen with choke line routing, manual choke valves, and standpipe manifold layout.",
   },
   {
     id: "super-choke",
@@ -120,7 +120,7 @@ export function StudentSimulatorPage({
   const isConsoleModule =
     activeModule === "super-choke" ||
     activeModule === "bop" ||
-    activeModule === "choke-manifold";
+    activeModule === "manifold-screen";
 
   return (
     <div className={`sim-shell${isConsoleModule ? " sim-shell--console" : ""}`}>
@@ -224,8 +224,8 @@ export function StudentSimulatorPage({
             <SuperChokeConsole />
           ) : activeModule === "bop" ? (
             <BopConsole />
-          ) : activeModule === "choke-manifold" ? (
-            <ChokeManifoldConsole />
+          ) : activeModule === "manifold-screen" ? (
+            <ManifoldScreenConsole />
           ) : (
             <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
               {error && (

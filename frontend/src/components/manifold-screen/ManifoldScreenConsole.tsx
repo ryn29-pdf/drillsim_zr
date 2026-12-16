@@ -1,17 +1,17 @@
 import { useEffect, useRef } from "react";
-import consoleSvgMarkup from "../../assets/choke-manifold/console-base.svg?raw";
-import type { ChokeManifoldCallbacks } from "./chokeManifoldConfig";
-import { mountChokeManifoldConsole } from "./chokeManifoldEngine";
-import "./choke-manifold.css";
+import consoleSvgMarkup from "../../assets/manifold-screen/console-base.svg?raw";
+import type { ManifoldScreenCallbacks } from "./manifoldScreenConfig";
+import { mountManifoldScreenConsole } from "./manifoldScreenEngine";
+import "./manifold-screen.css";
 
-interface ChokeManifoldConsoleProps {
-  callbacks?: ChokeManifoldCallbacks;
+interface ManifoldScreenConsoleProps {
+  callbacks?: ManifoldScreenCallbacks;
 }
 
-/** Student Choke Manifold console mounted inside a 16:9 zero-scroll container. */
-export function ChokeManifoldConsole({ callbacks }: ChokeManifoldConsoleProps) {
+/** Student Manifold Screen console mounted inside a 16:9 zero-scroll container. */
+export function ManifoldScreenConsole({ callbacks }: ManifoldScreenConsoleProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const callbacksRef = useRef<ChokeManifoldCallbacks | undefined>(callbacks);
+  const callbacksRef = useRef<ManifoldScreenCallbacks | undefined>(callbacks);
   callbacksRef.current = callbacks;
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export function ChokeManifoldConsole({ callbacks }: ChokeManifoldConsoleProps) {
     const svgRoot = stage.querySelector("svg");
     if (!(svgRoot instanceof SVGSVGElement)) return;
 
-    const controller = mountChokeManifoldConsole(svgRoot, {
+    const controller = mountManifoldScreenConsole(svgRoot, {
       onValveChange: (id, state) => callbacksRef.current?.onValveChange?.(id, state),
     });
 
@@ -33,11 +33,11 @@ export function ChokeManifoldConsole({ callbacks }: ChokeManifoldConsoleProps) {
   }, []);
 
   return (
-    <div className="choke-manifold-fit w-full h-full flex items-center justify-center">
+    <div className="manifold-screen-fit w-full h-full flex items-center justify-center">
       <div
         ref={stageRef}
-        aria-label="Choke Manifold Simulator Console"
-        className="choke-manifold-stage relative rounded-xl overflow-hidden bg-[#E0E3E6] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
+        aria-label="Manifold Screen Simulator Console"
+        className="manifold-screen-stage relative rounded-xl overflow-hidden bg-[#E0E3E6] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
       />
     </div>
   );

@@ -1,16 +1,16 @@
-export type ChokeManifoldTapId =
+export type ManifoldScreenTapId =
   | "value_tap1"
   | "value_tap2"
   | "value_tap3"
   | "value_tap4";
 
-export type ChokeManifoldTapAlias = "tap1" | "tap2" | "tap3" | "tap4";
+export type ManifoldScreenTapAlias = "tap1" | "tap2" | "tap3" | "tap4";
 
-export type ChokeManifoldValveState = "open" | "closed";
+export type ManifoldScreenValveState = "open" | "closed";
 
-export type ChokeManifoldValveOrientation = "v" | "h";
+export type ManifoldScreenValveOrientation = "v" | "h";
 
-export type ChokeManifoldValveId =
+export type ManifoldScreenValveId =
   | "valve_sp_bleed"
   | "valve_sp_top"
   | "valve_sp_mp1"
@@ -31,41 +31,41 @@ export type ChokeManifoldValveId =
   | "valve_cm_right_lower"
   | "valve_cm_cross_lower";
 
-export interface ChokeManifoldLcdSpec {
+export interface ManifoldScreenLcdSpec {
   rightX: number;
   y0: number;
 }
 
-export interface ChokeManifoldFlangeSpec {
+export interface ManifoldScreenFlangeSpec {
   x: number;
   y: number;
-  orient: ChokeManifoldValveOrientation;
+  orient: ManifoldScreenValveOrientation;
   size: number;
 }
 
-export interface ChokeManifoldValveSpec {
-  id: ChokeManifoldValveId;
+export interface ManifoldScreenValveSpec {
+  id: ManifoldScreenValveId;
   x: number;
   y: number;
-  o: ChokeManifoldValveOrientation;
-  initial: ChokeManifoldValveState;
+  o: ManifoldScreenValveOrientation;
+  initial: ManifoldScreenValveState;
 }
 
-export interface ChokeManifoldStateSnapshot {
-  taps: Record<ChokeManifoldTapId, number | string>;
-  valves: Record<ChokeManifoldValveId, ChokeManifoldValveState>;
+export interface ManifoldScreenStateSnapshot {
+  taps: Record<ManifoldScreenTapId, number | string>;
+  valves: Record<ManifoldScreenValveId, ManifoldScreenValveState>;
 }
 
-export interface ChokeManifoldCallbacks {
-  onValveChange?: (id: ChokeManifoldValveId, state: ChokeManifoldValveState) => void;
+export interface ManifoldScreenCallbacks {
+  onValveChange?: (id: ManifoldScreenValveId, state: ManifoldScreenValveState) => void;
 }
 
-export interface ChokeManifoldController {
-  setValve: (id: ChokeManifoldValveId, state: ChokeManifoldValveState) => void;
-  toggleValve: (id: ChokeManifoldValveId) => void;
-  getValveState: (id: ChokeManifoldValveId) => ChokeManifoldValveState | null;
-  setLCD: (tapId: ChokeManifoldTapAlias | ChokeManifoldTapId, value: string | number) => void;
-  getState: () => ChokeManifoldStateSnapshot;
+export interface ManifoldScreenController {
+  setValve: (id: ManifoldScreenValveId, state: ManifoldScreenValveState) => void;
+  toggleValve: (id: ManifoldScreenValveId) => void;
+  getValveState: (id: ManifoldScreenValveId) => ManifoldScreenValveState | null;
+  setLCD: (tapId: ManifoldScreenTapAlias | ManifoldScreenTapId, value: string | number) => void;
+  getState: () => ManifoldScreenStateSnapshot;
   destroy: () => void;
 }
 
@@ -107,28 +107,28 @@ export const DIGIT_MAP: Record<string, readonly string[]> = {
   "-": ["g"],
 };
 
-export const LCD_SPECS: Record<ChokeManifoldTapId, ChokeManifoldLcdSpec> = {
+export const LCD_SPECS: Record<ManifoldScreenTapId, ManifoldScreenLcdSpec> = {
   value_tap1: { rightX: 132.0, y0: 112.0 },
   value_tap2: { rightX: 295.0, y0: 112.0 },
   value_tap3: { rightX: 826.0, y0: 112.0 },
   value_tap4: { rightX: 972.0, y0: 112.0 },
 };
 
-export const LCD_ALIASES: Record<ChokeManifoldTapAlias, ChokeManifoldTapId> = {
+export const LCD_ALIASES: Record<ManifoldScreenTapAlias, ManifoldScreenTapId> = {
   tap1: "value_tap1",
   tap2: "value_tap2",
   tap3: "value_tap3",
   tap4: "value_tap4",
 };
 
-export const DEGASSER_FLANGE: ChokeManifoldFlangeSpec = {
+export const DEGASSER_FLANGE: ManifoldScreenFlangeSpec = {
   x: 675.5,
   y: 179.0,
   orient: "v",
   size: 24,
 };
 
-export const PIPE_BOLTED_FLANGES: readonly ChokeManifoldFlangeSpec[] = [
+export const PIPE_BOLTED_FLANGES: readonly ManifoldScreenFlangeSpec[] = [
   { x: 760.0, y: 184.0, orient: "v", size: 24 },
   { x: 829.0, y: 183.6, orient: "v", size: 24 },
   { x: 950.0, y: 183.6, orient: "v", size: 24 },
@@ -136,7 +136,7 @@ export const PIPE_BOLTED_FLANGES: readonly ChokeManifoldFlangeSpec[] = [
   { x: 976.0, y: 189.0, orient: "h", size: 26 },
 ];
 
-export const VALVE_SPECS: readonly ChokeManifoldValveSpec[] = [
+export const VALVE_SPECS: readonly ManifoldScreenValveSpec[] = [
   { id: "valve_sp_bleed", x: 34.5, y: 355.0, o: "v", initial: "closed" },
   { id: "valve_sp_top", x: 115.5, y: 211.0, o: "v", initial: "open" },
   { id: "valve_sp_mp1", x: 115.5, y: 353.0, o: "v", initial: "open" },

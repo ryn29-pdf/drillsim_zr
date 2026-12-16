@@ -13,14 +13,14 @@ import {
   PIPE_BOLTED_FLANGES,
   SEG_DEFS,
   VALVE_SPECS,
-  type ChokeManifoldCallbacks,
-  type ChokeManifoldController,
-  type ChokeManifoldTapAlias,
-  type ChokeManifoldTapId,
-  type ChokeManifoldValveId,
-  type ChokeManifoldValveOrientation,
-  type ChokeManifoldValveState,
-} from "./chokeManifoldConfig";
+  type ManifoldScreenCallbacks,
+  type ManifoldScreenController,
+  type ManifoldScreenTapAlias,
+  type ManifoldScreenTapId,
+  type ManifoldScreenValveId,
+  type ManifoldScreenValveOrientation,
+  type ManifoldScreenValveState,
+} from "./manifoldScreenConfig";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -71,7 +71,7 @@ function buildBoltedFlange(
   parent: Element,
   x: number,
   y: number,
-  orient: ChokeManifoldValveOrientation,
+  orient: ManifoldScreenValveOrientation,
   size = 24
 ): SVGGElement {
   const fg = createSvgElement("g", null, parent);
@@ -94,11 +94,11 @@ function buildBoltedFlange(
   return fg;
 }
 
-/** Mounts bolted flanges, zero-initialized 7-segment LCDs, and interactive valves on the Choke Manifold SVG. */
-export function mountChokeManifoldConsole(
+/** Mounts bolted flanges, zero-initialized 7-segment LCDs, and interactive valves on the Manifold Screen SVG. */
+export function mountManifoldScreenConsole(
   svgRoot: SVGSVGElement,
-  callbacks?: ChokeManifoldCallbacks
-): ChokeManifoldController {
+  callbacks?: ManifoldScreenCallbacks
+): ManifoldScreenController {
   const ac = new AbortController();
   const listenerOpts = { signal: ac.signal };
 
@@ -110,15 +110,15 @@ export function mountChokeManifoldConsole(
     while (el.firstChild) el.removeChild(el.firstChild);
   }
 
-  const tapsState: Record<ChokeManifoldTapId, number | string> = {
+  const tapsState: Record<ManifoldScreenTapId, number | string> = {
     value_tap1: 0,
     value_tap2: 0,
     value_tap3: 0,
     value_tap4: 0,
   };
 
-  const valveStates = {} as Record<ChokeManifoldValveId, ChokeManifoldValveState>;
-  const rotations = {} as Record<ChokeManifoldValveId, number>;
+  const valveStates = {} as Record<ManifoldScreenValveId, ManifoldScreenValveState>;
+  const rotations = {} as Record<ManifoldScreenValveId, number>;
   for (const vs of VALVE_SPECS) {
     valveStates[vs.id] = vs.initial;
     rotations[vs.id] = 0;
@@ -146,7 +146,7 @@ export function mountChokeManifoldConsole(
     }
   }
 
-  function renderYellowLcd(id: ChokeManifoldTapId, text: string): void {
+  function renderYellowLcd(id: ManifoldScreenTapId, text: string): void {
     const group = byId(id);
     const spec = LCD_SPECS[id];
     if (!group || !spec) return;
@@ -207,12 +207,12 @@ export function mountChokeManifoldConsole(
   }
 
   function updateAllLcdReadouts(): void {
-    for (const id of Object.keys(tapsState) as ChokeManifoldTapId[]) {
+    for (const id of Object.keys(tapsState) as ManifoldScreenTapId[]) {
       renderYellowLcd(id, String(tapsState[id]));
     }
   }
 
-  function applyValveVisual(id: ChokeManifoldValveId): void {
+  function applyValveVisual(id: ManifoldScreenValveId): void {
     const group = byId(id);
     if (!group) return;
     const isOpen = valveStates[id] === "open";
@@ -237,9 +237,9 @@ export function mountChokeManifoldConsole(
     }
   }
 
-  function setValve(id: ChokeManifoldValveId, nextState: ChokeManifoldValveState): void {
+  function setValve(id: ManifoldScreenValveId, nextState: ManifoldScreenValveState): void {
     if (!(id in valveStates)) return;
-    const normalized: ChokeManifoldValveState = nextState === "open" ? "open" : "closed";
+    const normalized: ManifoldScreenValveState = nextState === "open" ? "open" : "closed";
     const changed = valveStates[id] !== normalized;
     valveStates[id] = normalized;
     if (changed) {
@@ -249,22 +249,22 @@ export function mountChokeManifoldConsole(
     applyValveVisual(id);
   }
 
-  function toggleValve(id: ChokeManifoldValveId): void {
+  function toggleValve(id: ManifoldScreenValveId): void {
     if (!(id in valveStates)) return;
-    const next: ChokeManifoldValveState = valveStates[id] === "open" ? "closed" : "open";
+    const next: ManifoldScreenValveState = valveStates[id] === "open" ? "closed" : "open";
     valveStates[id] = next;
     rotations[id] = rotations[id] === 0 ? 60 : 0;
     applyValveVisual(id);
     callbacks?.onValveChange?.(id, next);
   }
 
-  function getValveState(id: ChokeManifoldValveId): ChokeManifoldValveState | null {
+  function getValveState(id: ManifoldScreenValveId): ManifoldScreenValveState | null {
     return valveStates[id] ?? null;
   }
 
-  function setLCD(tapId: ChokeManifoldTapAlias | ChokeManifoldTapId, value: string | number): void {
-    const resolved: ChokeManifoldTapId =
-      tapId in LCD_ALIASES ? LCD_ALIASES[tapId as ChokeManifoldTapAlias] : (tapId as ChokeManifoldTapId);
+  function setLCD(tapId: ManifoldScreenTapAlias | ManifoldScreenTapId, value: string | number): void {
+    const resolved: ManifoldScreenTapId =
+      tapId in LCD_ALIASES ? LCD_ALIASES[tapId as ManifoldScreenTapAlias] : (tapId as ManifoldScreenTapId);
     if (!(resolved in tapsState)) return;
     tapsState[resolved] = value;
     const formatted = typeof value === "number" ? String(Math.round(value)) : String(value);
