@@ -1,13 +1,15 @@
+use std::net::IpAddr;
+
 use axum::{
     extract::{Path, State},
-    http::StatusCode,
+    http::{HeaderMap, StatusCode},
     Json,
 };
 use serde::{Deserialize, Serialize};
 use uuid::Uuid;
 
 use crate::{
-    routes::auth::{json_error, ApiError},
+    routes::auth::{json_error, require_auth, ApiError},
     state::AppState,
 };
 
@@ -20,6 +22,7 @@ pub struct StudentTokenDto {
     pub used_count: i32,
     pub max_students: i32,
     pub active: bool,
+    pub allowed_ip: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -27,6 +30,41 @@ pub struct StudentTokenDto {
 pub struct CreateTokenRequest {
     pub group_label: String,
     pub max_students: i32,
+    pub allowed_ip: String,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UpdateTokenIpRequest {
+    pub allowed_ip: String,
+}
+
+fn require_token_manager(role: &str) -> Result<(), (StatusCode, Json<ApiError>)> {
+    if role == "admin" || role == "instructor" {
+        Ok(())
+    } else {
+        Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Only admins and instructors can manage access tokens.",
+        ))
+    }
+}
+
+fn validate_allowed_ip(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)> {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Allowed IP address is required.",
+        ));
+    }
+    let parsed = trimmed.parse::<IpAddr>().map_err(|_| {
+        json_error(
+            StatusCode::BAD_REQUEST,
+            "Allowed IP must be a valid IPv4 or IPv6 address.",
+        )
+    })?;
+    Ok(parsed.to_string())
 }
 
 fn generate_token_code(prefix: &str) -> String {
@@ -48,9 +86,13 @@ fn generate_token_code(prefix: &str) -> String {
 
 pub async fn list_tokens(
     State(state): State<AppState>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<StudentTokenDto>>, (StatusCode, Json<ApiError>)> {
-    let rows: Vec<(String, String, String, i32, i32, bool)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active FROM student_tokens ORDER BY created_at DESC",
+    let auth = require_auth(&state, &headers).await?;
+    require_token_manager(&auth.role)?;
+
+    let rows: Vec<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens ORDER BY created_at DESC",
     )
     .fetch_all(&state.pool)
     .await
@@ -59,13 +101,14 @@ pub async fn list_tokens(
     let items = rows
         .into_iter()
         .map(
-            |(id, group_label, code, used_count, max_students, active)| StudentTokenDto {
+            |(id, group_label, code, used_count, max_students, active, allowed_ip)| StudentTokenDto {
                 id,
                 group_label,
                 code,
                 used_count,
                 max_students,
                 active,
+                allowed_ip,
             },
         )
         .collect();
@@ -75,8 +118,12 @@ pub async fn list_tokens(
 
 pub async fn create_token(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Json(payload): Json<CreateTokenRequest>,
 ) -> Result<(StatusCode, Json<StudentTokenDto>), (StatusCode, Json<ApiError>)> {
+    let auth = require_auth(&state, &headers).await?;
+    require_token_manager(&auth.role)?;
+
     let group_label = payload.group_label.trim().to_uppercase();
     if group_label.is_empty() {
         return Err(json_error(
@@ -91,16 +138,20 @@ pub async fn create_token(
         ));
     }
 
+    let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
     let id = format!("tok-{}", Uuid::new_v4().simple());
     let code = generate_token_code(&group_label);
+    let created_by = auth.user_id;
 
     sqlx::query(
-        "INSERT INTO student_tokens (id, group_label, code, used_count, max_students, active) VALUES (?, ?, ?, 0, ?, TRUE)",
+        "INSERT INTO tokens (id, group_label, code, used_count, max_students, active, allowed_ip, created_by) VALUES (?, ?, ?, 0, ?, TRUE, ?, ?)",
     )
     .bind(&id)
     .bind(&group_label)
     .bind(&code)
     .bind(payload.max_students)
+    .bind(&allowed_ip)
+    .bind(&created_by)
     .execute(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
@@ -114,27 +165,32 @@ pub async fn create_token(
             used_count: 0,
             max_students: payload.max_students,
             active: true,
+            allowed_ip,
         }),
     ))
 }
 
 pub async fn toggle_token(
     State(state): State<AppState>,
+    headers: HeaderMap,
     Path(id): Path<String>,
 ) -> Result<Json<StudentTokenDto>, (StatusCode, Json<ApiError>)> {
-    let existing: Option<(String, String, String, i32, i32, bool)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active FROM student_tokens WHERE id = ?",
+    let auth = require_auth(&state, &headers).await?;
+    require_token_manager(&auth.role)?;
+
+    let existing: Option<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens WHERE id = ?",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (id, group_label, code, used_count, max_students, active) = existing
+    let (id, group_label, code, used_count, max_students, active, allowed_ip) = existing
         .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
     let next_active = !active;
-    sqlx::query("UPDATE student_tokens SET active = ? WHERE id = ?")
+    sqlx::query("UPDATE tokens SET active = ? WHERE id = ?")
         .bind(next_active)
         .bind(&id)
         .execute(&state.pool)
@@ -148,13 +204,58 @@ pub async fn toggle_token(
         used_count,
         max_students,
         active: next_active,
+        allowed_ip,
+    }))
+}
+
+pub async fn update_token_ip(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(payload): Json<UpdateTokenIpRequest>,
+) -> Result<Json<StudentTokenDto>, (StatusCode, Json<ApiError>)> {
+    let auth = require_auth(&state, &headers).await?;
+    require_token_manager(&auth.role)?;
+
+    let existing: Option<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens WHERE id = ?",
+    )
+    .bind(&id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let (id, group_label, code, used_count, max_students, active, _) =
+        existing.ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
+
+    let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
+
+    sqlx::query("UPDATE tokens SET allowed_ip = ? WHERE id = ?")
+        .bind(&allowed_ip)
+        .bind(&id)
+        .execute(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    Ok(Json(StudentTokenDto {
+        id,
+        group_label,
+        code,
+        used_count,
+        max_students,
+        active,
+        allowed_ip,
     }))
 }
 
 pub async fn reset_tokens(
     State(state): State<AppState>,
+    headers: HeaderMap,
 ) -> Result<Json<Vec<StudentTokenDto>>, (StatusCode, Json<ApiError>)> {
-    sqlx::query("DELETE FROM student_tokens")
+    let auth = require_auth(&state, &headers).await?;
+    require_token_manager(&auth.role)?;
+
+    sqlx::query("DELETE FROM tokens")
         .execute(&state.pool)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
@@ -168,7 +269,7 @@ pub async fn reset_tokens(
 
     for (id, group_label, code, used_count, max_students, active) in defaults {
         sqlx::query(
-            "INSERT INTO student_tokens (id, group_label, code, used_count, max_students, active) VALUES (?, ?, ?, ?, ?, ?)",
+            "INSERT INTO tokens (id, group_label, code, used_count, max_students, active, allowed_ip, created_by) VALUES (?, ?, ?, ?, ?, ?, '127.0.0.1', NULL)",
         )
         .bind(id)
         .bind(group_label)
@@ -183,5 +284,5 @@ pub async fn reset_tokens(
         })?;
     }
 
-    list_tokens(State(state)).await
+    list_tokens(State(state), headers).await
 }

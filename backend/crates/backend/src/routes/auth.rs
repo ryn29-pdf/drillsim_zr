@@ -1,14 +1,17 @@
+use std::net::{IpAddr, SocketAddr};
+
 use argon2::{
     password_hash::{PasswordHash, PasswordVerifier},
     Argon2,
 };
 use axum::{
-    extract::State,
+    extract::{ConnectInfo, State},
     http::{HeaderMap, StatusCode},
     Json,
 };
 use chrono::Utc;
 use serde::{Deserialize, Serialize};
+use sqlx::MySqlPool;
 use uuid::Uuid;
 
 use crate::{routes::scenarios::load_latest_sim_config, state::AppState};
@@ -49,6 +52,14 @@ pub struct ApiError {
     pub error: String,
 }
 
+#[derive(Debug, Clone)]
+pub struct AuthContext {
+    pub user_id: Option<String>,
+    pub role: String,
+    pub display_name: String,
+    pub identifier: String,
+}
+
 pub fn json_error(status: StatusCode, msg: impl Into<String>) -> (StatusCode, Json<ApiError>) {
     (status, Json(ApiError { error: msg.into() }))
 }
@@ -58,7 +69,85 @@ fn extract_bearer(headers: &HeaderMap) -> Option<String> {
     raw.strip_prefix("Bearer ").map(|s| s.trim().to_string())
 }
 
-pub async fn login_instructor(
+fn normalize_ip(ip: IpAddr) -> IpAddr {
+    match ip {
+        IpAddr::V6(v6) => match v6.to_ipv4_mapped() {
+            Some(v4) => IpAddr::V4(v4),
+            None => IpAddr::V6(v6),
+        },
+        other => other,
+    }
+}
+
+async fn generate_session_code(pool: &MySqlPool) -> Result<String, sqlx::Error> {
+    for _ in 0..12 {
+        let candidate = format!("SIM_{:06}", Uuid::new_v4().as_u128() % 1_000_000);
+        let existing: Option<(String,)> =
+            sqlx::query_as("SELECT session_code FROM sim_sessions WHERE session_code = ?")
+                .bind(&candidate)
+                .fetch_optional(pool)
+                .await?;
+        if existing.is_none() {
+            return Ok(candidate);
+        }
+    }
+    let fallback = Uuid::new_v4().simple().to_string();
+    Ok(format!("SIM_{}", &fallback[..10]))
+}
+
+pub async fn require_auth(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<AuthContext, (StatusCode, Json<ApiError>)> {
+    let token = extract_bearer(headers)
+        .ok_or_else(|| json_error(StatusCode::UNAUTHORIZED, "Missing authorization token."))?;
+
+    let row: Option<(Option<String>, String, String, String)> = sqlx::query_as(
+        "SELECT user_id, role, display_name, identifier FROM auth_sessions WHERE token = ?",
+    )
+    .bind(&token)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let (user_id, role, display_name, identifier) = row
+        .ok_or_else(|| json_error(StatusCode::UNAUTHORIZED, "Session expired or invalid."))?;
+
+    Ok(AuthContext {
+        user_id,
+        role,
+        display_name,
+        identifier,
+    })
+}
+
+async fn create_student_sim_session(
+    state: &AppState,
+    trainee_label: &str,
+) -> Result<String, (StatusCode, Json<ApiError>)> {
+    let sim_session_id = format!("sim-{}", Uuid::new_v4().simple());
+    let session_code = generate_session_code(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    let label: String = trainee_label.chars().take(64).collect();
+
+    sqlx::query(
+        "INSERT INTO sim_sessions (id, session_code, scenario_name, student_token_code, trainee_label, score_pct, status) VALUES (?, ?, ?, NULL, ?, 0, 'In Progress')",
+    )
+    .bind(&sim_session_id)
+    .bind(&session_code)
+    .bind("Kick Detection Drill")
+    .bind(&label)
+    .execute(&state.pool)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let sim_config = load_latest_sim_config(&state.pool).await;
+    state.sessions.get_or_create(sim_session_id.clone(), sim_config);
+    Ok(sim_session_id)
+}
+
+pub async fn login(
     State(state): State<AppState>,
     Json(payload): Json<LoginRequest>,
 ) -> Result<Json<LoginResponse>, (StatusCode, Json<ApiError>)> {
@@ -70,15 +159,15 @@ pub async fn login_instructor(
         ));
     }
 
-    let row: Option<(String, String, String, String, String)> = sqlx::query_as(
-        "SELECT id, username, display_name, password_hash, role FROM users WHERE username = ?",
+    let row: Option<(String, String, String, String, bool, String)> = sqlx::query_as(
+        "SELECT u.id, u.username, u.display_name, u.password_hash, u.active, r.id FROM users u JOIN roles r ON r.id = u.role_id WHERE u.username = ?",
     )
     .bind(username)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (user_id, db_username, display_name, password_hash, role) = match row {
+    let (user_id, db_username, display_name, password_hash, active, role) = match row {
         Some(r) => r,
         None => {
             return Err(json_error(
@@ -87,6 +176,13 @@ pub async fn login_instructor(
             ));
         }
     };
+
+    if !active {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "This account has been deactivated. Contact an administrator.",
+        ));
+    }
 
     let parsed_hash = PasswordHash::new(&password_hash)
         .map_err(|_| json_error(StatusCode::INTERNAL_SERVER_ERROR, "Stored password hash is invalid."))?;
@@ -103,12 +199,18 @@ pub async fn login_instructor(
 
     let auth_token = Uuid::new_v4().to_string();
     let logged_in_at = Utc::now().to_rfc3339();
+    let sim_session_id = if role == "student" {
+        Some(create_student_sim_session(&state, &display_name).await?)
+    } else {
+        None
+    };
 
     sqlx::query(
-        "INSERT INTO auth_sessions (token, user_id, role, display_name, identifier) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO auth_sessions (token, user_id, sim_session_id, role, display_name, identifier) VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(&auth_token)
     .bind(&user_id)
+    .bind(&sim_session_id)
     .bind(&role)
     .bind(&display_name)
     .bind(&db_username)
@@ -118,7 +220,7 @@ pub async fn login_instructor(
 
     Ok(Json(LoginResponse {
         auth_token,
-        sim_session_id: None,
+        sim_session_id,
         session: AuthSessionDto {
             role,
             display_name,
@@ -130,6 +232,7 @@ pub async fn login_instructor(
 
 pub async fn login_student_token(
     State(state): State<AppState>,
+    ConnectInfo(peer_addr): ConnectInfo<SocketAddr>,
     Json(payload): Json<StudentTokenRequest>,
 ) -> Result<Json<LoginResponse>, (StatusCode, Json<ApiError>)> {
     let clean_token = payload.token.trim().to_uppercase();
@@ -140,15 +243,15 @@ pub async fn login_student_token(
         ));
     }
 
-    let row: Option<(String, String, String, i32, i32, bool)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active FROM student_tokens WHERE code = ?",
+    let row: Option<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens WHERE code = ?",
     )
     .bind(&clean_token)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (token_id, group_label, code, used_count, max_students, active) = match row {
+    let (token_id, group_label, code, used_count, max_students, active, allowed_ip) = match row {
         Some(r) => r,
         None => {
             return Err(json_error(
@@ -165,6 +268,27 @@ pub async fn login_student_token(
         ));
     }
 
+    let current_ip = normalize_ip(peer_addr.ip());
+    let registered_ip = allowed_ip
+        .trim()
+        .parse::<IpAddr>()
+        .map(normalize_ip)
+        .map_err(|_| {
+            json_error(
+                StatusCode::FORBIDDEN,
+                "This access token has an invalid registered IP address.",
+            )
+        })?;
+
+    if current_ip != registered_ip {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            format!(
+                "Quick access is not allowed from your current IP address ({current_ip})."
+            ),
+        ));
+    }
+
     if used_count >= max_students {
         return Err(json_error(
             StatusCode::FORBIDDEN,
@@ -173,7 +297,7 @@ pub async fn login_student_token(
     }
 
     let next_used = used_count + 1;
-    sqlx::query("UPDATE student_tokens SET used_count = ? WHERE id = ?")
+    sqlx::query("UPDATE tokens SET used_count = ? WHERE id = ?")
         .bind(next_used)
         .bind(&token_id)
         .execute(&state.pool)
@@ -181,7 +305,9 @@ pub async fn login_student_token(
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     let sim_session_id = format!("sim-{}", Uuid::new_v4().simple());
-    let session_code = format!("SIM_{:06}", (next_used * 100 + 140) % 999999);
+    let session_code = generate_session_code(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
     let trainee_label = format!("Trainee #{:03}", next_used);
 
     sqlx::query(
