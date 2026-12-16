@@ -1,11 +1,8 @@
 import { useState } from "react";
+import { BopConsole } from "../components/bop/BopConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
 import { SuperChokeConsole } from "../components/super-choke/SuperChokeConsole";
-import {
-  useSimSession,
-  type BopValve,
-  type TelemetryFrame,
-} from "../services/simSocket";
+import { useSimSession } from "../services/simSocket";
 
 type StudentModuleId =
   | "dashboard"
@@ -98,95 +95,6 @@ function getConnectionText(status: string): string {
   return "Disconnected";
 }
 
-function renderBopControls(
-  t: TelemetryFrame,
-  onToggle: (valve: BopValve, nextClosed: boolean) => void
-) {
-  const items: Array<{
-    id: string;
-    label: string;
-    valve: BopValve;
-    isClosed: boolean;
-    closedText: string;
-    openText: string;
-  }> = [
-    {
-      id: "bop-annular",
-      label: "Annular Preventer",
-      valve: "annular",
-      isClosed: t.annular_closed,
-      closedText: "Closed",
-      openText: "Open",
-    },
-    {
-      id: "bop-upper-ram",
-      label: "Upper Pipe Ram",
-      valve: "upper_pipe_ram",
-      isClosed: t.upper_ram_closed,
-      closedText: "Closed",
-      openText: "Open",
-    },
-    {
-      id: "bop-lower-ram",
-      label: "Lower Pipe Ram",
-      valve: "lower_pipe_ram",
-      isClosed: t.lower_ram_closed,
-      closedText: "Closed",
-      openText: "Open",
-    },
-    {
-      id: "bop-blind-ram",
-      label: "Blind / Shear Ram",
-      valve: "blind_shear_ram",
-      isClosed: t.blind_ram_closed,
-      closedText: "Closed",
-      openText: "Open",
-    },
-    {
-      id: "bop-kill-valve",
-      label: "Kill Line Valve",
-      valve: "kill_valve",
-      isClosed: !t.kill_valve_open,
-      closedText: "Closed",
-      openText: "Open",
-    },
-    {
-      id: "bop-choke-valve",
-      label: "Choke Line Valve",
-      valve: "choke_valve",
-      isClosed: !t.choke_valve_open,
-      closedText: "Closed",
-      openText: "Open",
-    },
-  ];
-
-  return (
-    <div className="sim-bop-grid">
-      {items.map((item) => (
-        <div key={item.id} className="sim-bop-item">
-          <div className="sim-bop-meta">
-            <span className="sim-metric-label">{item.label}</span>
-            <span
-              className={`sim-pill ${item.isClosed ? "sim-pill--closed" : "sim-pill--open"}`}
-            >
-              {item.isClosed ? item.closedText : item.openText}
-            </span>
-          </div>
-          <button
-            type="button"
-            id={item.id}
-            className={`sim-toggle-btn${item.isClosed ? " is-closed" : ""}`}
-            aria-pressed={item.isClosed}
-            onClick={() => onToggle(item.valve, !item.isClosed)}
-          >
-            {item.isClosed ? "Open Valve" : "Close Valve"}
-          </button>
-        </div>
-      ))}
-    </div>
-  );
-}
-
 /** Student simulator workspace with live Rust sim-core WebSocket telemetry and controls. */
 export function StudentSimulatorPage({
   sessionId,
@@ -208,9 +116,10 @@ export function StudentSimulatorPage({
 
   const currentModule =
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
+  const isConsoleModule = activeModule === "super-choke" || activeModule === "bop";
 
   return (
-    <div className={`sim-shell${activeModule === "super-choke" ? " sim-shell--console" : ""}`}>
+    <div className={`sim-shell${isConsoleModule ? " sim-shell--console" : ""}`}>
       <header className="sim-topbar">
         <div className="sim-nav-rail" role="tablist" aria-label="Simulator modules">
           {STUDENT_MODULES.map((mod, index) => {
@@ -299,16 +208,18 @@ export function StudentSimulatorPage({
         </div>
       </header>
 
-      <main className={`sim-main${activeModule === "super-choke" ? " sim-main--console" : ""}`}>
+      <main className={`sim-main${isConsoleModule ? " sim-main--console" : ""}`}>
         <div
           key={activeModule}
           id="sim-view-stage"
-          className={`sim-stage sim-stage--${transitionDir}${activeModule === "super-choke" ? " sim-stage--wide" : ""}`}
+          className={`sim-stage sim-stage--${transitionDir}${isConsoleModule ? " sim-stage--wide" : ""}`}
         >
           {activeModule === "dashboard" ? (
             <SimulatorHomeCard headingId="student-page-heading" />
           ) : activeModule === "super-choke" ? (
             <SuperChokeConsole />
+          ) : activeModule === "bop" ? (
+            <BopConsole />
           ) : (
             <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
               {error && (
@@ -486,14 +397,6 @@ export function StudentSimulatorPage({
                           {telemetry.charging ? "Charging Bank..." : "Recharge Accumulator"}
                         </button>
                       </div>
-                    </div>
-                  )}
-
-                  {activeModule === "bop" && (
-                    <div className="sim-console-body">
-                      {renderBopControls(telemetry, (valve, closed) =>
-                        sendCommand({ type: "set_bop_valve", payload: { valve, closed } })
-                      )}
                     </div>
                   )}
 
