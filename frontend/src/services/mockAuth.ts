@@ -318,7 +318,10 @@ export function loadTokens(): StudentTokenRecord[] {
     if (!raw) return DEFAULT_TOKENS;
     const parsed = JSON.parse(raw) as StudentTokenRecord[];
     if (Array.isArray(parsed) && parsed.length > 0) {
-      return parsed;
+      return parsed.map((item) => ({
+        ...item,
+        allowedIp: typeof item.allowedIp === "string" ? item.allowedIp : "127.0.0.1",
+      }));
     }
   } catch {
     // Ignore storage read failures

@@ -30,6 +30,7 @@ import {
   resetTokensApi,
   toggleScenarioApi,
   toggleTokenApi,
+  updateTokenIpApi,
   type ScenarioPreset,
   type UserAccountRecord,
 } from "../services/api";
@@ -558,18 +559,28 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
             <div className="dash-token-quota">
               Quota {tok.usedCount} / {tok.maxStudents} students
             </div>
+            <div className="dash-token-quota">Allowed IP: {tok.allowedIp}</div>
 
-            <button
-              type="button"
-              className="dash-token-copy-btn"
-              onClick={() => handleCopyToken(tok)}
-            >
-              <span>{copiedTokenId === tok.id ? "Copied" : "Copy token"}</span>
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
-                <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
-              </svg>
-            </button>
+            <div className="dash-token-actions">
+              <button
+                type="button"
+                className="dash-token-copy-btn"
+                onClick={() => handleCopyToken(tok)}
+              >
+                <span>{copiedTokenId === tok.id ? "Copied" : "Copy token"}</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
+                  <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
+                </svg>
+              </button>
+              <button
+                type="button"
+                className="dash-token-copy-btn"
+                onClick={() => setEditingToken(tok)}
+              >
+                <span>Edit IP</span>
+              </button>
+            </div>
           </div>
         ))}
       </div>
@@ -796,7 +807,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
           <div className="dash-promo-card">
             <p className="dash-promo-title">Student Access Token</p>
             <p className="dash-promo-desc">
-              Generate cohort tokens for direct simulator access.
+              Generate IP-locked cohort tokens for direct simulator access.
             </p>
             <div className="dash-promo-actions">
               <button
@@ -878,12 +889,12 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               type="button"
               id="dash-help-btn"
               className="dash-icon-btn"
-              aria-label="Instructor dashboard help"
+              aria-label={`${isAdmin ? "Admin" : "Instructor"} dashboard help`}
               onClick={() =>
                 setInfoModal({
-                  title: "DrillSim-ZR Instructor Guide",
+                  title: `DrillSim-ZR ${isAdmin ? "Admin" : "Instructor"} Guide`,
                   message:
-                    "Use Access Tokens to issue session codes for students. Students who enter an access token go straight to the simulator without viewing dashboard controls.",
+                    "Create accounts from the Accounts menu and issue IP-locked access tokens from Access Tokens. Students can enter the simulator with an account or a token from its registered IP address.",
                 })
               }
             >
@@ -931,10 +942,10 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
             <div
               id="instructor-role-status"
               className="dash-role-badge"
-              aria-label="Account role: Instructor"
+              aria-label={`Account role: ${isAdmin ? "Admin" : "Instructor"}`}
             >
               <span className="dash-role-dot" aria-hidden="true" />
-              <span>Instructor</span>
+              <span>{isAdmin ? "Admin" : "Instructor"}</span>
             </div>
 
             <button
@@ -1225,7 +1236,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 <div>
                   <h1 className="dash-page-title">Students</h1>
                   <p className="dash-page-subtitle">
-                    Active trainee cohorts enrolled through developer access tokens.
+                    Active trainee cohorts enrolled through access tokens or student accounts.
                   </p>
                 </div>
                 <button
@@ -1238,6 +1249,92 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               </div>
               {renderActivitiesCard("Enrolled Trainee Activity")}
             </>
+          )}
+
+          {activeTab === "accounts" && (
+            <section className="dash-panel" aria-label="User Accounts">
+              <div className="dash-panel-head">
+                <div>
+                  <h1 className="dash-page-title">Accounts</h1>
+                  <p className="dash-page-subtitle">
+                    {isAdmin
+                      ? "Create and review admin, instructor, and student accounts."
+                      : "Create and review student accounts."}
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  id="create-account-btn"
+                  className="dash-btn-primary"
+                  onClick={() => setCreateAccountOpen(true)}
+                >
+                  + New Account
+                </button>
+              </div>
+
+              <div className="dash-table-wrap">
+                <table className="dash-table">
+                  <thead>
+                    <tr>
+                      <th>Name</th>
+                      <th>Username</th>
+                      <th>Role</th>
+                      <th>Status</th>
+                      <th>Created</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {accountsLoading ? (
+                      <tr>
+                        <td colSpan={5} className="dash-empty-row">
+                          Loading accounts...
+                        </td>
+                      </tr>
+                    ) : accountsError ? (
+                      <tr>
+                        <td colSpan={5} className="dash-empty-row">
+                          <span role="alert">{accountsError}</span>{" "}
+                          <button
+                            type="button"
+                            className="dash-table-action"
+                            onClick={refreshAccounts}
+                          >
+                            Try again
+                          </button>
+                        </td>
+                      </tr>
+                    ) : accounts.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="dash-empty-row">
+                          {isAdmin
+                            ? "No accounts yet. Create the first admin, instructor, or student account."
+                            : "No student accounts yet. Create the first student account."}
+                        </td>
+                      </tr>
+                    ) : (
+                      accounts.map((account) => (
+                        <tr key={account.id}>
+                          <td className="dash-td-strong">{account.displayName}</td>
+                          <td className="dash-td-mono">{account.username}</td>
+                          <td>{ROLE_DISPLAY_LABEL[account.role] ?? account.role}</td>
+                          <td>
+                            <span
+                              className={`dash-status-pill ${
+                                account.active ? "dash-status--ok" : "dash-status--muted"
+                              }`}
+                            >
+                              <span className="dash-status-dot" aria-hidden="true" />
+                              <span>{account.active ? "Active" : "Inactive"}</span>
+                            </span>
+                          </td>
+                          <td>{formatAccountDate(account.createdAt)}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </section>
           )}
 
           {activeTab === "scenarios" && (
@@ -1386,6 +1483,20 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
         open={createTokenOpen}
         onCreate={handleCreateToken}
         onClose={() => setCreateTokenOpen(false)}
+      />
+
+      <EditTokenIpModal
+        open={editingToken !== null}
+        token={editingToken}
+        onUpdate={handleUpdateTokenIp}
+        onClose={() => setEditingToken(null)}
+      />
+
+      <CreateAccountModal
+        open={createAccountOpen}
+        allowedRoles={allowedCreateRoles}
+        onCreate={handleCreateAccount}
+        onClose={() => setCreateAccountOpen(false)}
       />
 
       <FeedbackModal

@@ -1522,6 +1522,19 @@
   color: var(--text-muted);
 }
 
+.dash-token-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-top: 2px;
+}
+
+.dash-token-actions .dash-token-copy-btn {
+  flex: 1 1 120px;
+  justify-content: center;
+  margin-top: 0;
+}
+
 .dash-token-copy-btn {
   margin-top: 2px;
   min-height: 44px;
