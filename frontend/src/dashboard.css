@@ -3576,3 +3576,78 @@
 .sim-action-row .dash-btn-secondary {
   min-height: 44px;
 }
+
+/* Campus master data */
+.campus-modal-dialog {
+  max-width: 520px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.campus-instructors-dialog {
+  max-width: 680px;
+  max-height: calc(100dvh - 32px);
+  overflow-y: auto;
+}
+
+.campus-modal-divider {
+  height: 1px;
+  background-color: var(--border-card);
+  margin: 18px 0;
+}
+
+.campus-instructors-toolbar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 12px;
+}
+
+.campus-instructors-toolbar .dash-panel-sub {
+  margin: 0;
+  max-width: 430px;
+}
+
+.campus-instructor-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin: 14px 0;
+}
+
+.campus-instructor-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 12px 14px;
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-control);
+  background-color: var(--bg-input);
+}
+
+.campus-instructor-identity {
+  min-width: 0;
+}
+
+.campus-instructor-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.campus-instructors-feedback,
+.campus-list-feedback {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.campus-instructors-footer {
+  margin-top: 16px;
+}
