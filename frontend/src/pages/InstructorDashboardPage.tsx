@@ -793,7 +793,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 setInfoModal({
                   title: `DrillSim-ZR ${isAdmin ? "Admin" : "Instructor"} Guide`,
                   message:
-                    "Create accounts from the Accounts menu and issue IP-locked access tokens from Access Tokens. Students can enter the simulator with an account or a token from its registered IP address.",
+                    "Use Access Tokens to issue IP-locked quick-access codes. Students enter the simulator with a token from its registered IP address.",
                 })
               }
             >
@@ -824,7 +824,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                   <p className="dash-notif-heading">Recent Alerts</p>
                   <ul className="dash-notif-list">
                     <li>Trainee #019 flagged Needs Review in Choke Manifold Control.</li>
-                    <li>RIG-A1 batch reached 18 / 25 active student slots.</li>
+                    <li>Access tokens only work from their registered IP address.</li>
                     <li>Mock mode active: connect Rust Axum for live telemetry.</li>
                   </ul>
                 </div>
@@ -1135,7 +1135,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 <div>
                   <h1 className="dash-page-title">Students</h1>
                   <p className="dash-page-subtitle">
-                    Active trainee cohorts enrolled through access tokens or student accounts.
+                    Active trainee cohorts enrolled through access tokens.
                   </p>
                 </div>
                 <button
@@ -1148,92 +1148,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               </div>
               {renderActivitiesCard("Enrolled Trainee Activity")}
             </>
-          )}
-
-          {activeTab === "accounts" && (
-            <section className="dash-panel" aria-label="User Accounts">
-              <div className="dash-panel-head">
-                <div>
-                  <h1 className="dash-page-title">Accounts</h1>
-                  <p className="dash-page-subtitle">
-                    {isAdmin
-                      ? "Create and review admin, instructor, and student accounts."
-                      : "Create and review student accounts."}
-                  </p>
-                </div>
-                <button
-                  type="button"
-                  id="create-account-btn"
-                  className="dash-btn-primary"
-                  onClick={() => setCreateAccountOpen(true)}
-                >
-                  + New Account
-                </button>
-              </div>
-
-              <div className="dash-table-wrap">
-                <table className="dash-table">
-                  <thead>
-                    <tr>
-                      <th>Name</th>
-                      <th>Username</th>
-                      <th>Role</th>
-                      <th>Status</th>
-                      <th>Created</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {accountsLoading ? (
-                      <tr>
-                        <td colSpan={5} className="dash-empty-row">
-                          Loading accounts...
-                        </td>
-                      </tr>
-                    ) : accountsError ? (
-                      <tr>
-                        <td colSpan={5} className="dash-empty-row">
-                          <span role="alert">{accountsError}</span>{" "}
-                          <button
-                            type="button"
-                            className="dash-table-action"
-                            onClick={refreshAccounts}
-                          >
-                            Try again
-                          </button>
-                        </td>
-                      </tr>
-                    ) : accounts.length === 0 ? (
-                      <tr>
-                        <td colSpan={5} className="dash-empty-row">
-                          {isAdmin
-                            ? "No accounts yet. Create the first admin, instructor, or student account."
-                            : "No student accounts yet. Create the first student account."}
-                        </td>
-                      </tr>
-                    ) : (
-                      accounts.map((account) => (
-                        <tr key={account.id}>
-                          <td className="dash-td-strong">{account.displayName}</td>
-                          <td className="dash-td-mono">{account.username}</td>
-                          <td>{ROLE_DISPLAY_LABEL[account.role] ?? account.role}</td>
-                          <td>
-                            <span
-                              className={`dash-status-pill ${
-                                account.active ? "dash-status--ok" : "dash-status--muted"
-                              }`}
-                            >
-                              <span className="dash-status-dot" aria-hidden="true" />
-                              <span>{account.active ? "Active" : "Inactive"}</span>
-                            </span>
-                          </td>
-                          <td>{formatAccountDate(account.createdAt)}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </section>
           )}
 
           {activeTab === "scenarios" && (
@@ -1389,13 +1303,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
         token={editingToken}
         onUpdate={handleUpdateTokenIp}
         onClose={() => setEditingToken(null)}
-      />
-
-      <CreateAccountModal
-        open={createAccountOpen}
-        allowedRoles={allowedCreateRoles}
-        onCreate={handleCreateAccount}
-        onClose={() => setCreateAccountOpen(false)}
       />
 
       <FeedbackModal
