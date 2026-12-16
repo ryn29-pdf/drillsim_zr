@@ -1,17 +1,17 @@
 import { useEffect, useRef } from "react";
-import consoleSvgMarkup from "../../assets/bop-screen/console-base.svg?raw";
-import type { BopScreenCallbacks } from "./bopScreenConfig";
-import { mountBopScreenConsole } from "./bopScreenEngine";
-import "./bop-screen.css";
+import consoleSvgMarkup from "../../assets/surface-bop-control/console-base.svg?raw";
+import type { SurfaceBopControlCallbacks } from "./surfaceBopControlConfig";
+import { mountSurfaceBopControlConsole } from "./surfaceBopControlEngine";
+import "./surface-bop-control.css";
 
-interface BopScreenConsoleProps {
-  callbacks?: BopScreenCallbacks;
+interface SurfaceBopControlConsoleProps {
+  callbacks?: SurfaceBopControlCallbacks;
 }
 
-/** Student BOP Screen console mounted inside a 16:9 zero-scroll container. */
-export function BopScreenConsole({ callbacks }: BopScreenConsoleProps) {
+/** Student Surface BOP Control console mounted inside a 16:9 zero-scroll container. */
+export function SurfaceBopControlConsole({ callbacks }: SurfaceBopControlConsoleProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const callbacksRef = useRef<BopScreenCallbacks | undefined>(callbacks);
+  const callbacksRef = useRef<SurfaceBopControlCallbacks | undefined>(callbacks);
   callbacksRef.current = callbacks;
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export function BopScreenConsole({ callbacks }: BopScreenConsoleProps) {
     const svgRoot = stage.querySelector("svg");
     if (!(svgRoot instanceof SVGSVGElement)) return;
 
-    const controller = mountBopScreenConsole(svgRoot, {
+    const controller = mountSurfaceBopControlConsole(svgRoot, {
       onValveChange: (key, state) => callbacksRef.current?.onValveChange?.(key, state),
       onAccumulatorPumpChange: (on) => callbacksRef.current?.onAccumulatorPumpChange?.(on),
       onButtonPress: (id) => callbacksRef.current?.onButtonPress?.(id),
@@ -35,11 +35,11 @@ export function BopScreenConsole({ callbacks }: BopScreenConsoleProps) {
   }, []);
 
   return (
-    <div className="bop-screen-fit w-full h-full flex items-center justify-center">
+    <div className="surface-bop-control-fit w-full h-full flex items-center justify-center">
       <div
         ref={stageRef}
-        aria-label="BOP Screen Simulator Console"
-        className="bop-screen-stage relative rounded-xl overflow-hidden bg-[#CA3614] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
+        aria-label="Surface BOP Control Simulator Console"
+        className="surface-bop-control-stage relative rounded-xl overflow-hidden bg-[#CA3614] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
       />
     </div>
   );

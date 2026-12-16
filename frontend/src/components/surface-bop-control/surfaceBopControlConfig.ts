@@ -1,18 +1,18 @@
-export type BopScreenLcdId =
+export type SurfaceBopControlLcdId =
   | "value_annular_pressure"
   | "value_manifold_pressure"
   | "value_flow_meter"
   | "value_accumulator_pressure"
   | "value_air_pressure";
 
-export type BopScreenLcdAlias =
+export type SurfaceBopControlLcdAlias =
   | "annularPressure"
   | "manifoldPressure"
   | "flowMeter"
   | "accumulatorPressure"
   | "airPressure";
 
-export type BopScreenValveKey =
+export type SurfaceBopControlValveKey =
   | "annular"
   | "upper_rams"
   | "blind_rams"
@@ -20,41 +20,41 @@ export type BopScreenValveKey =
   | "choke_line"
   | "lower_rams";
 
-export type BopScreenValveState = "open" | "close";
-export type BopScreenButtonMode = "neutral" | "green" | "red";
+export type SurfaceBopControlValveState = "open" | "close";
+export type SurfaceBopControlButtonMode = "neutral" | "green" | "red";
 
-export interface BopScreenButtonPalette {
+export interface SurfaceBopControlButtonPalette {
   base: string;
   tl: string;
   br: string;
 }
 
-export interface BopScreenButtonPaletteSet {
-  raised: BopScreenButtonPalette;
-  pressed: BopScreenButtonPalette;
+export interface SurfaceBopControlButtonPaletteSet {
+  raised: SurfaceBopControlButtonPalette;
+  pressed: SurfaceBopControlButtonPalette;
 }
 
-export interface BopScreenLcdSpec {
+export interface SurfaceBopControlLcdSpec {
   rightX: number;
   y0: number;
 }
 
-export interface BopScreenValveSpec {
-  key: BopScreenValveKey;
+export interface SurfaceBopControlValveSpec {
+  key: SurfaceBopControlValveKey;
   openId: string;
   closeId: string;
-  initial: BopScreenValveState;
+  initial: SurfaceBopControlValveState;
 }
 
-export interface BopScreenCallbacks {
-  onValveChange?: (key: BopScreenValveKey, state: BopScreenValveState) => void;
+export interface SurfaceBopControlCallbacks {
+  onValveChange?: (key: SurfaceBopControlValveKey, state: SurfaceBopControlValveState) => void;
   onAccumulatorPumpChange?: (on: boolean) => void;
   onButtonPress?: (buttonId: string) => void;
 }
 
-export interface BopScreenController {
-  setLCD: (key: BopScreenLcdAlias | BopScreenLcdId, value: string | number) => void;
-  setValve: (key: BopScreenValveKey, state: BopScreenValveState) => void;
+export interface SurfaceBopControlController {
+  setLCD: (key: SurfaceBopControlLcdAlias | SurfaceBopControlLcdId, value: string | number) => void;
+  setValve: (key: SurfaceBopControlValveKey, state: SurfaceBopControlValveState) => void;
   setAccumulatorPump: (on: boolean) => void;
   destroy: () => void;
 }
@@ -93,7 +93,7 @@ export const DIGIT_MAP: Record<string, readonly string[]> = {
   "-": ["g"],
 };
 
-export const LCD_SPECS: Record<BopScreenLcdId, BopScreenLcdSpec> = {
+export const LCD_SPECS: Record<SurfaceBopControlLcdId, SurfaceBopControlLcdSpec> = {
   value_annular_pressure: { rightX: 939.0, y0: 46.5 },
   value_manifold_pressure: { rightX: 939.0, y0: 133.5 },
   value_flow_meter: { rightX: 939.0, y0: 251.5 },
@@ -101,7 +101,7 @@ export const LCD_SPECS: Record<BopScreenLcdId, BopScreenLcdSpec> = {
   value_air_pressure: { rightX: 939.0, y0: 432.5 },
 };
 
-export const LCD_ALIASES: Record<BopScreenLcdAlias, BopScreenLcdId> = {
+export const LCD_ALIASES: Record<SurfaceBopControlLcdAlias, SurfaceBopControlLcdId> = {
   annularPressure: "value_annular_pressure",
   manifoldPressure: "value_manifold_pressure",
   flowMeter: "value_flow_meter",
@@ -109,7 +109,7 @@ export const LCD_ALIASES: Record<BopScreenLcdAlias, BopScreenLcdId> = {
   airPressure: "value_air_pressure",
 };
 
-export const BTN_PALETTES: Record<BopScreenButtonMode, BopScreenButtonPaletteSet> = {
+export const BTN_PALETTES: Record<SurfaceBopControlButtonMode, SurfaceBopControlButtonPaletteSet> = {
   neutral: {
     raised: { base: "#BFBFBF", tl: "#EFEFEF", br: "#555555" },
     pressed: { base: "#B3B3B3", tl: "#555555", br: "#EFEFEF" },
@@ -124,7 +124,7 @@ export const BTN_PALETTES: Record<BopScreenButtonMode, BopScreenButtonPaletteSet
   },
 };
 
-export const BOP_SCREEN_VALVES: readonly BopScreenValveSpec[] = [
+export const SURFACE_BOP_CONTROL_VALVES: readonly SurfaceBopControlValveSpec[] = [
   { key: "annular", openId: "btn_annular_open", closeId: "btn_annular_close", initial: "open" },
   { key: "upper_rams", openId: "btn_upper_rams_open", closeId: "btn_upper_rams_close", initial: "open" },
   { key: "blind_rams", openId: "btn_blind_rams_open", closeId: "btn_blind_rams_close", initial: "open" },

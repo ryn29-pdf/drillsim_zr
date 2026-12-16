@@ -1,7 +1,7 @@
-use shared_types::BopValve;
+use shared_types::SurfaceBopControlValve;
 
 #[derive(Debug, Clone)]
-pub struct BopState {
+pub struct SurfaceBopControlState {
     pub annular_closed: bool,
     pub upper_ram_closed: bool,
     pub lower_ram_closed: bool,
@@ -10,7 +10,7 @@ pub struct BopState {
     pub choke_valve_open: bool,
 }
 
-impl Default for BopState {
+impl Default for SurfaceBopControlState {
     fn default() -> Self {
         Self {
             annular_closed: false,
@@ -23,36 +23,36 @@ impl Default for BopState {
     }
 }
 
-impl BopState {
-    pub fn set_valve(&mut self, valve: BopValve, closed: bool) -> bool {
+impl SurfaceBopControlState {
+    pub fn set_valve(&mut self, valve: SurfaceBopControlValve, closed: bool) -> bool {
         let changed = match valve {
-            BopValve::Annular => {
+            SurfaceBopControlValve::Annular => {
                 let c = self.annular_closed != closed;
                 self.annular_closed = closed;
                 c
             }
-            BopValve::UpperPipeRam => {
+            SurfaceBopControlValve::UpperPipeRam => {
                 let c = self.upper_ram_closed != closed;
                 self.upper_ram_closed = closed;
                 c
             }
-            BopValve::LowerPipeRam => {
+            SurfaceBopControlValve::LowerPipeRam => {
                 let c = self.lower_ram_closed != closed;
                 self.lower_ram_closed = closed;
                 c
             }
-            BopValve::BlindShearRam => {
+            SurfaceBopControlValve::BlindShearRam => {
                 let c = self.blind_ram_closed != closed;
                 self.blind_ram_closed = closed;
                 c
             }
-            BopValve::KillValve => {
+            SurfaceBopControlValve::KillValve => {
                 let open = !closed;
                 let c = self.kill_valve_open != open;
                 self.kill_valve_open = open;
                 c
             }
-            BopValve::ChokeValve => {
+            SurfaceBopControlValve::ChokeValve => {
                 let open = !closed;
                 let c = self.choke_valve_open != open;
                 self.choke_valve_open = open;

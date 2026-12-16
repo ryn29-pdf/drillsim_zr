@@ -21,7 +21,7 @@ pub struct TelemetryFrame {
     pub wob_klbs: f64,
     pub rotary_rpm: f64,
 
-    // Mud pumps
+    // Mud Pump & Tank Line Up
     pub pump1_spm: f64,
     pub pump2_spm: f64,
     pub total_flow_gpm: f64,
@@ -34,7 +34,7 @@ pub struct TelemetryFrame {
     pub annular_psi: f64,
     pub charging: bool,
 
-    // BOP stack
+    // Surface BOP Control
     pub annular_closed: bool,
     pub upper_ram_closed: bool,
     pub lower_ram_closed: bool,
@@ -43,9 +43,9 @@ pub struct TelemetryFrame {
     pub choke_valve_open: bool,
     pub well_shut_in: bool,
 
-    // Choke & Remote Choke Control Panel
+    // Choke & Remote Choke
     pub choke_opening_pct: f64,
-    pub remote_choke_control_panel_active: bool,
+    pub remote_choke_active: bool,
     pub casing_pressure_psi: f64,
     pub drillpipe_pressure_psi: f64,
 

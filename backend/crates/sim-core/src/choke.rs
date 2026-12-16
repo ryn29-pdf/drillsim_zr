@@ -1,14 +1,14 @@
 #[derive(Debug, Clone)]
 pub struct ChokeState {
     pub opening_pct: f64,
-    pub remote_choke_control_panel_active: bool,
+    pub remote_choke_active: bool,
 }
 
 impl Default for ChokeState {
     fn default() -> Self {
         Self {
             opening_pct: 100.0,
-            remote_choke_control_panel_active: false,
+            remote_choke_active: false,
         }
     }
 }
@@ -18,8 +18,8 @@ impl ChokeState {
         self.opening_pct = percent.clamp(0.0, 100.0);
     }
 
-    pub fn set_remote_choke_control_panel(&mut self, remote_active: bool, opening_percent: f64) {
-        self.remote_choke_control_panel_active = remote_active;
+    pub fn set_remote_choke(&mut self, remote_active: bool, opening_percent: f64) {
+        self.remote_choke_active = remote_active;
         self.opening_pct = opening_percent.clamp(0.0, 100.0);
     }
 

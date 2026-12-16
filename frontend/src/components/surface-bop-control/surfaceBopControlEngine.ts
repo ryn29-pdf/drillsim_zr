@@ -1,5 +1,4 @@
 import {
-  BOP_SCREEN_VALVES,
   BTN_PALETTES,
   COMMA_PATH,
   DIGIT_MAP,
@@ -10,14 +9,15 @@ import {
   LCD_SPECS,
   MOMENTARY_BUTTON_IDS,
   SEG_DEFS,
-  type BopScreenButtonMode,
-  type BopScreenCallbacks,
-  type BopScreenController,
-  type BopScreenLcdAlias,
-  type BopScreenLcdId,
-  type BopScreenValveKey,
-  type BopScreenValveState,
-} from "./bopScreenConfig";
+  SURFACE_BOP_CONTROL_VALVES,
+  type SurfaceBopControlButtonMode,
+  type SurfaceBopControlCallbacks,
+  type SurfaceBopControlController,
+  type SurfaceBopControlLcdAlias,
+  type SurfaceBopControlLcdId,
+  type SurfaceBopControlValveKey,
+  type SurfaceBopControlValveState,
+} from "./surfaceBopControlConfig";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -34,20 +34,22 @@ function createSvgElement<K extends keyof SVGElementTagNameMap>(
   return el;
 }
 
-/** Mounts interactive button visual feedback and zero-initialized LCD readouts on the BOP Screen SVG. */
-export function mountBopScreenConsole(
+/** Mounts interactive button visual feedback and zero-initialized LCD readouts on the Surface BOP Control SVG. */
+export function mountSurfaceBopControlConsole(
   svgRoot: SVGSVGElement,
-  callbacks?: BopScreenCallbacks
-): BopScreenController {
+  callbacks?: SurfaceBopControlCallbacks
+): SurfaceBopControlController {
   const ac = new AbortController();
   const listenerOpts = { signal: ac.signal };
 
   const byId = (id: string): SVGElement | null =>
     svgRoot.querySelector<SVGElement>(`[id="${id}"]`);
 
-  function renderRedLcd(key: BopScreenLcdAlias | BopScreenLcdId, value: string | number): void {
-    const resolvedId: BopScreenLcdId =
-      key in LCD_ALIASES ? LCD_ALIASES[key as BopScreenLcdAlias] : (key as BopScreenLcdId);
+  function renderRedLcd(key: SurfaceBopControlLcdAlias | SurfaceBopControlLcdId, value: string | number): void {
+    const resolvedId: SurfaceBopControlLcdId =
+      key in LCD_ALIASES
+        ? LCD_ALIASES[key as SurfaceBopControlLcdAlias]
+        : (key as SurfaceBopControlLcdId);
     const spec = LCD_SPECS[resolvedId];
     const group = byId(resolvedId);
     if (!spec || !group) return;
@@ -108,7 +110,7 @@ export function mountBopScreenConsole(
     }
   }
 
-  function setButtonVisual(baseId: string, mode: BopScreenButtonMode, pressed: boolean): void {
+  function setButtonVisual(baseId: string, mode: SurfaceBopControlButtonMode, pressed: boolean): void {
     const bgGroup = byId(`${baseId}_bg`);
     const labelGroup = byId(`${baseId}_label`);
     if (!bgGroup) return;
@@ -131,7 +133,7 @@ export function mountBopScreenConsole(
     }
   }
 
-  const valveStates: Record<BopScreenValveKey, BopScreenValveState> = {
+  const valveStates: Record<SurfaceBopControlValveKey, SurfaceBopControlValveState> = {
     annular: "open",
     upper_rams: "open",
     blind_rams: "open",
@@ -139,7 +141,7 @@ export function mountBopScreenConsole(
     choke_line: "close",
     lower_rams: "open",
   };
-  for (const v of BOP_SCREEN_VALVES) {
+  for (const v of SURFACE_BOP_CONTROL_VALVES) {
     valveStates[v.key] = v.initial;
   }
 
@@ -166,7 +168,7 @@ export function mountBopScreenConsole(
     );
     updateAccumulatorLabel();
 
-    for (const v of BOP_SCREEN_VALVES) {
+    for (const v of SURFACE_BOP_CONTROL_VALVES) {
       const isOpen = valveStates[v.key] === "open";
       setButtonVisual(v.openId, isOpen ? "green" : "neutral", pressedBtn === v.openId);
       setButtonVisual(v.closeId, isOpen ? "neutral" : "red", pressedBtn === v.closeId);
@@ -239,7 +241,7 @@ export function mountBopScreenConsole(
     callbacks?.onAccumulatorPumpChange?.(accumulatorPumpOn);
   });
 
-  for (const v of BOP_SCREEN_VALVES) {
+  for (const v of SURFACE_BOP_CONTROL_VALVES) {
     bindMomentaryButton(v.openId, () => {
       valveStates[v.key] = "open";
       callbacks?.onValveChange?.(v.key, "open");
@@ -256,7 +258,7 @@ export function mountBopScreenConsole(
 
   return {
     setLCD: renderRedLcd,
-    setValve(key: BopScreenValveKey, state: BopScreenValveState) {
+    setValve(key: SurfaceBopControlValveKey, state: SurfaceBopControlValveState) {
       valveStates[key] = state;
       updateAllButtonVisuals();
     },

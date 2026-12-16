@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { buildWsUrl } from "./api";
 
-export type BopValve =
+export type SurfaceBopControlValve =
   | "annular"
   | "upper_pipe_ram"
   | "lower_pipe_ram"
@@ -42,7 +42,7 @@ export interface TelemetryFrame {
   well_shut_in: boolean;
 
   choke_opening_pct: number;
-  remote_choke_control_panel_active: boolean;
+  remote_choke_active: boolean;
   casing_pressure_psi: number;
   drillpipe_pressure_psi: number;
 
@@ -58,11 +58,11 @@ export interface TelemetryFrame {
 }
 
 export type SimCommand =
-  | { type: "set_mud_pump_spm"; payload: { pump: number; spm: number } }
+  | { type: "set_mud_pump_tank_line_up_spm"; payload: { pump: number; spm: number } }
   | { type: "set_surface_graphics"; payload: { hook_speed_ft_min: number; rotary_rpm: number } }
-  | { type: "set_bop_valve"; payload: { valve: BopValve; closed: boolean } }
+  | { type: "set_surface_bop_control_valve"; payload: { valve: SurfaceBopControlValve; closed: boolean } }
   | { type: "set_choke_opening"; payload: { percent: number } }
-  | { type: "set_remote_choke_control_panel_mode"; payload: { remote_active: boolean; opening_percent: number } }
+  | { type: "set_remote_choke_mode"; payload: { remote_active: boolean; opening_percent: number } }
   | { type: "recharge_accumulator" }
   | { type: "inject_kick"; payload: { intensity_psi: number } }
   | { type: "pause"; payload: { paused: boolean } }

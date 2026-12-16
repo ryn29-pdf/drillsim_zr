@@ -2,10 +2,10 @@ use shared_types::{SimCommand, SimConfig, TelemetryFrame};
 
 use crate::{
     accumulator::AccumulatorState,
-    bop::BopState,
     choke::ChokeState,
+    mud_pump_tank_line_up::MudPumpTankLineUpState,
+    surface_bop_control::SurfaceBopControlState,
     surface_graphics::SurfaceGraphicsState,
-    mudpump::MudPumpState,
     well::WellState,
 };
 
@@ -16,9 +16,9 @@ pub struct SimEngine {
     sim_time_sec: f64,
     paused: bool,
     surface_graphics: SurfaceGraphicsState,
-    mudpump: MudPumpState,
+    mud_pump_tank_line_up: MudPumpTankLineUpState,
     accumulator: AccumulatorState,
-    bop: BopState,
+    surface_bop_control: SurfaceBopControlState,
     choke: ChokeState,
     well: WellState,
 }
@@ -34,9 +34,9 @@ impl SimEngine {
             sim_time_sec: 0.0,
             paused: false,
             surface_graphics: SurfaceGraphicsState::new(md_ft),
-            mudpump: MudPumpState::default(),
+            mud_pump_tank_line_up: MudPumpTankLineUpState::default(),
             accumulator: AccumulatorState::new(acc_init),
-            bop: BopState::default(),
+            surface_bop_control: SurfaceBopControlState::default(),
             choke: ChokeState::default(),
             well,
         }
@@ -50,8 +50,8 @@ impl SimEngine {
 
     pub fn apply_command(&mut self, cmd: SimCommand) {
         match cmd {
-            SimCommand::SetMudPumpSpm { pump, spm } => {
-                self.mudpump.set_spm(pump, spm);
+            SimCommand::SetMudPumpTankLineUpSpm { pump, spm } => {
+                self.mud_pump_tank_line_up.set_spm(pump, spm);
             }
             SimCommand::SetSurfaceGraphics {
                 hook_speed_ft_min,
@@ -59,19 +59,19 @@ impl SimEngine {
             } => {
                 self.surface_graphics.set_controls(hook_speed_ft_min, rotary_rpm);
             }
-            SimCommand::SetBopValve { valve, closed } => {
-                if self.bop.set_valve(valve, closed) {
+            SimCommand::SetSurfaceBopControlValve { valve, closed } => {
+                if self.surface_bop_control.set_valve(valve, closed) {
                     self.accumulator.consume_actuation();
                 }
             }
             SimCommand::SetChokeOpening { percent } => {
                 self.choke.set_opening(percent);
             }
-            SimCommand::SetRemoteChokeControlPanelMode {
+            SimCommand::SetRemoteChokeMode {
                 remote_active,
                 opening_percent,
             } => {
-                self.choke.set_remote_choke_control_panel(remote_active, opening_percent);
+                self.choke.set_remote_choke(remote_active, opening_percent);
             }
             SimCommand::RechargeAccumulator => {
                 self.accumulator.start_recharge();
@@ -99,15 +99,15 @@ impl SimEngine {
         }
         self.sim_time_sec += dt_sec;
         self.surface_graphics.step(dt_sec);
-        self.mudpump.step(dt_sec);
+        self.mud_pump_tank_line_up.step(dt_sec);
         self.accumulator.step(dt_sec);
 
-        let flow_gpm = self.mudpump.flow_gpm(&self.config);
-        let circ_friction = self.mudpump.circulating_friction_psi(&self.config);
-        let shut_in = self.bop.is_shut_in();
+        let flow_gpm = self.mud_pump_tank_line_up.flow_gpm(&self.config);
+        let circ_friction = self.mud_pump_tank_line_up.circulating_friction_psi(&self.config);
+        let shut_in = self.surface_bop_control.is_shut_in();
         let choke_bp = self
             .choke
-            .backpressure_psi(flow_gpm, shut_in, self.bop.choke_valve_open);
+            .backpressure_psi(flow_gpm, shut_in, self.surface_bop_control.choke_valve_open);
 
         self.well.step(
             &self.config,
@@ -115,12 +115,12 @@ impl SimEngine {
             circ_friction,
             choke_bp,
             shut_in,
-            self.bop.choke_valve_open,
+            self.surface_bop_control.choke_valve_open,
         );
     }
 
     pub fn snapshot(&self) -> TelemetryFrame {
-        let shut_in = self.bop.is_shut_in();
+        let shut_in = self.surface_bop_control.is_shut_in();
         let (alarm_level, alarm_message) =
             self.well.alarm_status(self.accumulator.accumulator_psi, shut_in);
 
@@ -135,10 +135,10 @@ impl SimEngine {
             wob_klbs: self.surface_graphics.wob_klbs,
             rotary_rpm: self.surface_graphics.rotary_rpm,
 
-            pump1_spm: self.mudpump.pump1_spm,
-            pump2_spm: self.mudpump.pump2_spm,
-            total_flow_gpm: self.mudpump.flow_gpm(&self.config),
-            total_strokes: self.mudpump.total_strokes(),
+            pump1_spm: self.mud_pump_tank_line_up.pump1_spm,
+            pump2_spm: self.mud_pump_tank_line_up.pump2_spm,
+            total_flow_gpm: self.mud_pump_tank_line_up.flow_gpm(&self.config),
+            total_strokes: self.mud_pump_tank_line_up.total_strokes(),
             standpipe_pressure_psi: self.well.standpipe_pressure_psi,
 
             accumulator_psi: self.accumulator.accumulator_psi,
@@ -146,16 +146,16 @@ impl SimEngine {
             annular_psi: self.accumulator.annular_psi,
             charging: self.accumulator.charging,
 
-            annular_closed: self.bop.annular_closed,
-            upper_ram_closed: self.bop.upper_ram_closed,
-            lower_ram_closed: self.bop.lower_ram_closed,
-            blind_ram_closed: self.bop.blind_ram_closed,
-            kill_valve_open: self.bop.kill_valve_open,
-            choke_valve_open: self.bop.choke_valve_open,
+            annular_closed: self.surface_bop_control.annular_closed,
+            upper_ram_closed: self.surface_bop_control.upper_ram_closed,
+            lower_ram_closed: self.surface_bop_control.lower_ram_closed,
+            blind_ram_closed: self.surface_bop_control.blind_ram_closed,
+            kill_valve_open: self.surface_bop_control.kill_valve_open,
+            choke_valve_open: self.surface_bop_control.choke_valve_open,
             well_shut_in: shut_in,
 
             choke_opening_pct: self.choke.opening_pct,
-            remote_choke_control_panel_active: self.choke.remote_choke_control_panel_active,
+            remote_choke_active: self.choke.remote_choke_active,
             casing_pressure_psi: self.well.casing_pressure_psi,
             drillpipe_pressure_psi: self.well.drillpipe_pressure_psi,
 
@@ -175,7 +175,7 @@ impl SimEngine {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use shared_types::{AlarmLevel, BopValve};
+    use shared_types::{AlarmLevel, SurfaceBopControlValve};
 
     #[test]
     fn hydrostatic_matches_api_formula() {
@@ -187,9 +187,9 @@ mod tests {
     }
 
     #[test]
-    fn mud_pump_spm_increases_flow_and_standpipe_pressure() {
+    fn mud_pump_tank_line_up_spm_increases_flow_and_standpipe_pressure() {
         let mut engine = SimEngine::new("test-2", SimConfig::default());
-        engine.apply_command(SimCommand::SetMudPumpSpm { pump: 1, spm: 60.0 });
+        engine.apply_command(SimCommand::SetMudPumpTankLineUpSpm { pump: 1, spm: 60.0 });
         engine.step(1.0);
         let snap = engine.snapshot();
         assert!(snap.total_flow_gpm > 250.0);
@@ -213,7 +213,7 @@ mod tests {
     }
 
     #[test]
-    fn closing_bop_shuts_in_well_and_consumes_accumulator() {
+    fn closing_surface_bop_control_shuts_in_well_and_consumes_accumulator() {
         let mut engine = SimEngine::new("test-4", SimConfig::default());
         engine.apply_command(SimCommand::InjectKick {
             intensity_psi: 550.0,
@@ -223,8 +223,8 @@ mod tests {
         }
         let gain_before_shutin = engine.snapshot().pit_gain_bbl;
 
-        engine.apply_command(SimCommand::SetBopValve {
-            valve: BopValve::Annular,
+        engine.apply_command(SimCommand::SetSurfaceBopControlValve {
+            valve: SurfaceBopControlValve::Annular,
             closed: true,
         });
         let acc_after_close = engine.snapshot().accumulator_psi;

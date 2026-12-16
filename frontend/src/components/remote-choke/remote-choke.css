@@ -1,45 +1,45 @@
-.remote-choke-control-panel-fit {
+.remote-choke-fit {
   container-type: size;
 }
 
-.remote-choke-control-panel-stage {
+.remote-choke-stage {
   width: min(100cqw, calc(100cqh * 16 / 9));
   height: min(100cqh, calc(100cqw * 9 / 16));
 }
 
-.remote-choke-control-panel-stage,
-.remote-choke-control-panel-stage * {
+.remote-choke-stage,
+.remote-choke-stage * {
   user-select: none;
   -webkit-user-select: none;
 }
 
-#figcraft_remote_choke_control_panel_svg {
+#figcraft_remote_choke_svg {
   display: block;
   width: 100%;
   height: 100%;
 }
 
-#figcraft_remote_choke_control_panel_svg .interactive-btn,
-#figcraft_remote_choke_control_panel_svg .interactive-switch {
+#figcraft_remote_choke_svg .interactive-btn,
+#figcraft_remote_choke_svg .interactive-switch {
   cursor: pointer;
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-#figcraft_remote_choke_control_panel_svg .interactive-knob,
-#figcraft_remote_choke_control_panel_svg .interactive-lever {
+#figcraft_remote_choke_svg .interactive-knob,
+#figcraft_remote_choke_svg .interactive-lever {
   cursor: grab;
   touch-action: none;
   outline: none;
   -webkit-tap-highlight-color: transparent;
 }
 
-#figcraft_remote_choke_control_panel_svg .interactive-knob:active,
-#figcraft_remote_choke_control_panel_svg .interactive-lever:active {
+#figcraft_remote_choke_svg .interactive-knob:active,
+#figcraft_remote_choke_svg .interactive-lever:active {
   cursor: grabbing;
 }
 
-#figcraft_remote_choke_control_panel_svg *:focus,
-#figcraft_remote_choke_control_panel_svg *:focus-visible {
+#figcraft_remote_choke_svg *:focus,
+#figcraft_remote_choke_svg *:focus-visible {
   outline: none;
 }

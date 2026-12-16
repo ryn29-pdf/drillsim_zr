@@ -1,13 +1,13 @@
 use shared_types::SimConfig;
 
 #[derive(Debug, Clone, Default)]
-pub struct MudPumpState {
+pub struct MudPumpTankLineUpState {
     pub pump1_spm: f64,
     pub pump2_spm: f64,
     pub total_strokes_f: f64,
 }
 
-impl MudPumpState {
+impl MudPumpTankLineUpState {
     pub fn set_spm(&mut self, pump: u8, spm: f64) {
         let clamped = spm.clamp(0.0, 140.0);
         if pump == 1 {
