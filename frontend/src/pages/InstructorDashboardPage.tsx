@@ -153,15 +153,6 @@ function renderNavIcon(id: NavTabId) {
           <path d="M16 3.13a4 4 0 0 1 0 7.75" />
         </svg>
       );
-    case "accounts":
-      return (
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-          <path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2" />
-          <circle cx="9" cy="7" r="4" />
-          <path d="M22 21v-2a4 4 0 0 0-3-3.87" />
-          <path d="M16 3.13a4 4 0 0 1 0 7.75" />
-        </svg>
-      );
     case "scenarios":
       return (
         <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
@@ -208,7 +199,6 @@ function getTabOrder(id: NavTabId): number {
 /** Instructor management dashboard modeled after the Fintrixity dark-orange bento UI. */
 export function InstructorDashboardPage({ session, onLogout }: InstructorDashboardPageProps) {
   const isAdmin = session.role === "admin";
-  const allowedCreateRoles = isAdmin ? ADMIN_CREATE_ROLES : INSTRUCTOR_CREATE_ROLES;
 
   const [activeTab, setActiveTab] = useState<NavTabId>("home");
   const [transitionDir, setTransitionDir] = useState<"forward" | "backward">("forward");
@@ -225,11 +215,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
   const [createTokenOpen, setCreateTokenOpen] = useState(false);
   const [editingToken, setEditingToken] = useState<StudentTokenRecord | null>(null);
-
-  const [accounts, setAccounts] = useState<UserAccountRecord[]>([]);
-  const [accountsLoading, setAccountsLoading] = useState(false);
-  const [accountsError, setAccountsError] = useState<string | null>(null);
-  const [createAccountOpen, setCreateAccountOpen] = useState(false);
 
   const [activitySearch, setActivitySearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ActivityStatus>("All");
@@ -262,43 +247,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
       cancelled = true;
     };
   }, []);
-
-  function refreshAccounts() {
-    setAccountsLoading(true);
-    setAccountsError(null);
-    fetchAccountsApi()
-      .then((rows) => setAccounts(rows))
-      .catch((err) => {
-        setAccountsError(err instanceof Error ? err.message : "Unable to load accounts.");
-      })
-      .finally(() => setAccountsLoading(false));
-  }
-
-  useEffect(() => {
-    if (activeTab !== "accounts") return;
-    let cancelled = false;
-    setAccountsLoading(true);
-    setAccountsError(null);
-    fetchAccountsApi()
-      .then((rows) => {
-        if (!cancelled) {
-          setAccounts(rows);
-        }
-      })
-      .catch((err) => {
-        if (!cancelled) {
-          setAccountsError(err instanceof Error ? err.message : "Unable to load accounts.");
-        }
-      })
-      .finally(() => {
-        if (!cancelled) {
-          setAccountsLoading(false);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [activeTab]);
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -378,9 +326,9 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     }, 1500);
   }
 
-  async function handleCreateToken(groupLabel: string, maxStudents: number, allowedIp: string) {
+  async function handleCreateToken(groupLabel: string, allowedIp: string) {
     try {
-      const newRecord = await createTokenApi(groupLabel, maxStudents, allowedIp);
+      const newRecord = await createTokenApi(groupLabel, allowedIp);
       setTokens((prev) => {
         const updated = [newRecord, ...prev];
         saveTokens(updated);
@@ -407,27 +355,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : "Unable to update allowed IP.";
-    }
-  }
-
-  async function handleCreateAccount(
-    displayName: string,
-    username: string,
-    password: string,
-    role: UserRole
-  ): Promise<string | null> {
-    try {
-      const created = await createAccountApi({
-        username,
-        displayName: displayName || undefined,
-        password,
-        role,
-      });
-      setAccounts((prev) => [created, ...prev]);
-      setCreateAccountOpen(false);
-      return null;
-    } catch (err) {
-      return err instanceof Error ? err.message : "Unable to create account.";
     }
   }
 
@@ -531,9 +458,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
             </div>
 
             <div className="dash-token-code">{tok.code}</div>
-            <div className="dash-token-quota">
-              Quota {tok.usedCount} / {tok.maxStudents} students
-            </div>
             <div className="dash-token-quota">Allowed IP: {tok.allowedIp}</div>
 
             <div className="dash-token-actions">
