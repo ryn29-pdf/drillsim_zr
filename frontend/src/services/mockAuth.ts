@@ -12,7 +12,6 @@ export interface StudentTokenRecord {
   groupLabel: string;
   code: string;
   usedCount: number;
-  maxStudents: number;
   active: boolean;
   allowedIp: string;
 }
@@ -61,7 +60,6 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     groupLabel: "RIG-A1",
     code: "DSZR-2026-A104",
     usedCount: 18,
-    maxStudents: 25,
     active: true,
     allowedIp: "127.0.0.1",
   },
@@ -70,7 +68,6 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     groupLabel: "RIG-B2",
     code: "DSZR-2026-B208",
     usedCount: 12,
-    maxStudents: 20,
     active: true,
     allowedIp: "127.0.0.1",
   },
@@ -79,7 +76,6 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     groupLabel: "KICK-04",
     code: "DSZR-2026-K412",
     usedCount: 9,
-    maxStudents: 15,
     active: true,
     allowedIp: "127.0.0.1",
   },
@@ -88,7 +84,6 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     groupLabel: "BOP-09",
     code: "DSZR-2026-P901",
     usedCount: 0,
-    maxStudents: 20,
     active: false,
     allowedIp: "127.0.0.1",
   },

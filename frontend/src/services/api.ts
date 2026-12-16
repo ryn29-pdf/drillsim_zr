@@ -2,7 +2,6 @@ import type {
   ActivityRecord,
   AuthSession,
   StudentTokenRecord,
-  UserRole,
 } from "./mockAuth";
 
 export interface StoredAuth {
@@ -18,23 +17,6 @@ export interface ScenarioPreset {
   mudWeightPpg: string;
   difficulty: string;
   enabled: boolean;
-}
-
-export interface UserAccountRecord {
-  id: string;
-  username: string;
-  displayName: string;
-  role: UserRole;
-  active: boolean;
-  createdBy: string | null;
-  createdAt: string;
-}
-
-export interface CreateAccountPayload {
-  username: string;
-  displayName?: string;
-  password: string;
-  role: UserRole;
 }
 
 const AUTH_STORAGE_KEY = "drillsim_zr_auth_v1";
@@ -158,29 +140,17 @@ export async function logoutApi(): Promise<void> {
   }
 }
 
-export function fetchAccountsApi(): Promise<UserAccountRecord[]> {
-  return requestJson<UserAccountRecord[]>("/api/accounts");
-}
-
-export function createAccountApi(payload: CreateAccountPayload): Promise<UserAccountRecord> {
-  return requestJson<UserAccountRecord>("/api/accounts", {
-    method: "POST",
-    body: JSON.stringify(payload),
-  });
-}
-
 export function fetchTokensApi(): Promise<StudentTokenRecord[]> {
   return requestJson<StudentTokenRecord[]>("/api/tokens");
 }
 
 export function createTokenApi(
   groupLabel: string,
-  maxStudents: number,
   allowedIp: string
 ): Promise<StudentTokenRecord> {
   return requestJson<StudentTokenRecord>("/api/tokens", {
     method: "POST",
-    body: JSON.stringify({ groupLabel, maxStudents, allowedIp }),
+    body: JSON.stringify({ groupLabel, allowedIp }),
   });
 }
 

@@ -3,14 +3,13 @@ import { createPortal } from "react-dom";
 
 interface CreateTokenModalProps {
   open: boolean;
-  onCreate: (groupLabel: string, maxStudents: number, allowedIp: string) => void;
+  onCreate: (groupLabel: string, allowedIp: string) => void;
   onClose: () => void;
 }
 
 /** Modal dialog for generating a new student cohort access token. */
 export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalProps) {
   const [groupLabel, setGroupLabel] = useState("RIG-C3");
-  const [maxStudents, setMaxStudents] = useState("25");
   const [allowedIp, setAllowedIp] = useState("127.0.0.1");
   const [errorMsg, setErrorMsg] = useState("");
   const groupInputRef = useRef<HTMLInputElement>(null);
@@ -41,7 +40,6 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedGroup = groupLabel.trim().toUpperCase();
-    const parsedLimit = Number.parseInt(maxStudents, 10);
     const trimmedIp = allowedIp.trim();
 
     if (!trimmedGroup) {
@@ -50,17 +48,12 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
       return;
     }
 
-    if (!Number.isFinite(parsedLimit) || parsedLimit < 1 || parsedLimit > 200) {
-      setErrorMsg("Student limit must be between 1 and 200.");
-      return;
-    }
-
     if (!trimmedIp) {
       setErrorMsg("Please enter the allowed IP address for quick access.");
       return;
     }
 
-    onCreate(trimmedGroup, parsedLimit, trimmedIp);
+    onCreate(trimmedGroup, trimmedIp);
   }
 
   return createPortal(
@@ -138,21 +131,6 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
               maxLength={16}
               value={groupLabel}
               onChange={(event) => setGroupLabel(event.target.value)}
-            />
-          </div>
-
-          <div className="field-group">
-            <label htmlFor="new-token-limit" className="field-label">
-              Student Capacity
-            </label>
-            <input
-              id="new-token-limit"
-              type="number"
-              className="field-input"
-              min={1}
-              max={200}
-              value={maxStudents}
-              onChange={(event) => setMaxStudents(event.target.value)}
             />
           </div>
 

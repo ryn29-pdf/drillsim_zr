@@ -1,21 +1,5 @@
 # Update Progress Coding
 
-
-1. Auto-Sync Git (Pull, Commit & Push tiap 5 detik)
-Set-Location D:\drillsim_zr
-powershell -ExecutionPolicy Bypass -File .\scripts\auto-commit.ps1
-
-2. Backend Rust + Simulator Core + MariaDB Home-Lab
-Set-Location D:\drillsim_zr\backend
-cargo run -p drillsim-backend
-
-3. Frontend (React + Vite)
-Set-Location D:\drillsim_zr\frontend
-npm run dev -- --host 0.0.0.0
-
-4. Buka Web Simulator
-http://localhost:5173
-
 ## Pemisahan Backend dan Frontend
 
 - Backend Rust sekarang berada di folder `backend/` dan bind ke `BACKEND_ADDR=0.0.0.0:3000` dari `backend/.env`.
