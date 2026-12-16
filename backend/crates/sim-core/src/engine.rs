@@ -67,11 +67,11 @@ impl SimEngine {
             SimCommand::SetChokeOpening { percent } => {
                 self.choke.set_opening(percent);
             }
-            SimCommand::SetSuperChokeMode {
+            SimCommand::SetRemoteChokeControlPanelMode {
                 remote_active,
                 opening_percent,
             } => {
-                self.choke.set_super_choke(remote_active, opening_percent);
+                self.choke.set_remote_choke_control_panel(remote_active, opening_percent);
             }
             SimCommand::RechargeAccumulator => {
                 self.accumulator.start_recharge();
@@ -155,7 +155,7 @@ impl SimEngine {
             well_shut_in: shut_in,
 
             choke_opening_pct: self.choke.opening_pct,
-            super_choke_remote: self.choke.super_choke_remote,
+            remote_choke_control_panel_active: self.choke.remote_choke_control_panel_active,
             casing_pressure_psi: self.well.casing_pressure_psi,
             drillpipe_pressure_psi: self.well.drillpipe_pressure_psi,
 

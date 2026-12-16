@@ -79,14 +79,14 @@ export interface SilverButtonSpec {
   delta?: number;
 }
 
-export interface SuperChokeCallbacks {
+export interface RemoteChokeControlPanelCallbacks {
   onPumpSpmChange?: (pump: 1 | 2, spm: number) => void;
   onSwitchChange?: (id: SwitchId, on: boolean) => void;
   onLeverChange?: (angleDeg: number) => void;
   onStrokesReset?: () => void;
 }
 
-export interface SuperChokeController {
+export interface RemoteChokeControlPanelController {
   setLCD: (key: LcdAlias | LcdId, value: string | number) => void;
   setDrillpipePsi: (psi: number) => void;
   setCasingPsi: (psi: number) => void;

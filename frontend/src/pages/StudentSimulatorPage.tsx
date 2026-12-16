@@ -2,18 +2,18 @@ import { useState } from "react";
 import { BopScreenConsole } from "../components/bop-screen/BopScreenConsole";
 import { ManifoldScreenConsole } from "../components/manifold-screen/ManifoldScreenConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
-import { SuperChokeConsole } from "../components/super-choke/SuperChokeConsole";
+import { RemoteChokeControlPanel } from "../components/remote-choke-control-panel/RemoteChokeControlPanel";
 import { useSimSession } from "../services/simSocket";
 
 type StudentModuleId =
   | "dashboard"
   | "surface-graphics"
   | "manifold-screen"
-  | "mudpump"
+  | "remote-choke-control-panel"
   | "bop-screen"
   | "data"
   | "accumulator"
-  | "super-choke";
+  | "mudpump";
 
 interface StudentModuleItem {
   id: StudentModuleId;
@@ -41,10 +41,10 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Manifold screen with choke line routing, manual choke valves, and standpipe manifold layout.",
   },
   {
-    id: "mudpump",
-    label: "MudPump",
-    icon: "/icons/student/mudpump.png",
-    subtitle: "Pump stroke rate (SPM), standpipe pressure, and circulation system.",
+    id: "remote-choke-control-panel",
+    label: "Remote Choke Control Panel",
+    icon: "/icons/student/remote-choke-control-panel.png",
+    subtitle: "Remote choke control panel with drillpipe pressure, casing pressure, and choke lever.",
   },
   {
     id: "bop-screen",
@@ -65,10 +65,10 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Hydraulic accumulator bottle bank, manifold, and annular pressures.",
   },
   {
-    id: "super-choke",
-    label: "SuperChoke",
-    icon: "/icons/student/super-choke.png",
-    subtitle: "Remote choke console with drillpipe pressure, casing pressure, and choke lever.",
+    id: "mudpump",
+    label: "MudPump",
+    icon: "/icons/student/mudpump.png",
+    subtitle: "Pump stroke rate (SPM), standpipe pressure, and circulation system.",
   },
 ];
 
@@ -118,7 +118,7 @@ export function StudentSimulatorPage({
   const currentModule =
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
   const isConsoleModule =
-    activeModule === "super-choke" ||
+    activeModule === "remote-choke-control-panel" ||
     activeModule === "bop-screen" ||
     activeModule === "manifold-screen";
 
@@ -220,8 +220,8 @@ export function StudentSimulatorPage({
         >
           {activeModule === "dashboard" ? (
             <SimulatorHomeCard headingId="student-page-heading" />
-          ) : activeModule === "super-choke" ? (
-            <SuperChokeConsole />
+          ) : activeModule === "remote-choke-control-panel" ? (
+            <RemoteChokeControlPanel />
           ) : activeModule === "bop-screen" ? (
             <BopScreenConsole />
           ) : activeModule === "manifold-screen" ? (

@@ -29,7 +29,7 @@ pub enum SimCommand {
     SetChokeOpening {
         percent: f64,
     },
-    SetSuperChokeMode {
+    SetRemoteChokeControlPanelMode {
         remote_active: bool,
         opening_percent: f64,
     },

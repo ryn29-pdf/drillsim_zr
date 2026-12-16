@@ -11,11 +11,11 @@ import {
   type KnobSpec,
   type LcdAlias,
   type LcdId,
-  type SuperChokeCallbacks,
-  type SuperChokeController,
+  type RemoteChokeControlPanelCallbacks,
+  type RemoteChokeControlPanelController,
   type SwitchId,
   type SwitchSpec,
-} from "./superChokeConfig";
+} from "./remoteChokeControlPanelConfig";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 const XLINK_NS = "http://www.w3.org/1999/xlink";
@@ -45,11 +45,11 @@ function createSvgElement<K extends keyof SVGElementTagNameMap>(
   return el;
 }
 
-export function mountSuperChokeConsole(
+export function mountRemoteChokeControlPanel(
   svgRoot: SVGSVGElement,
   knobImgUrl: string,
-  callbacks?: SuperChokeCallbacks
-): SuperChokeController {
+  callbacks?: RemoteChokeControlPanelCallbacks
+): RemoteChokeControlPanelController {
   const ac = new AbortController();
   const listenerOpts = { signal: ac.signal };
 

@@ -43,9 +43,9 @@ pub struct TelemetryFrame {
     pub choke_valve_open: bool,
     pub well_shut_in: bool,
 
-    // Choke & SuperChoke
+    // Choke & Remote Choke Control Panel
     pub choke_opening_pct: f64,
-    pub super_choke_remote: bool,
+    pub remote_choke_control_panel_active: bool,
     pub casing_pressure_psi: f64,
     pub drillpipe_pressure_psi: f64,
 
