@@ -14,6 +14,7 @@ export interface StudentTokenRecord {
   usedCount: number;
   active: boolean;
   allowedIp: string;
+  createdBy: string | null;
 }
 
 export type ActivityStatus = "Completed" | "In Progress" | "Needs Review";
@@ -62,6 +63,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 18,
     active: true,
     allowedIp: "127.0.0.1",
+    createdBy: null,
   },
   {
     id: "tok-2",
@@ -70,6 +72,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 12,
     active: true,
     allowedIp: "127.0.0.1",
+    createdBy: null,
   },
   {
     id: "tok-3",
@@ -78,6 +81,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 9,
     active: true,
     allowedIp: "127.0.0.1",
+    createdBy: null,
   },
   {
     id: "tok-4",
@@ -86,6 +90,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 0,
     active: false,
     allowedIp: "127.0.0.1",
+    createdBy: null,
   },
 ];
 
@@ -316,6 +321,7 @@ export function loadTokens(): StudentTokenRecord[] {
       return parsed.map((item) => ({
         ...item,
         allowedIp: typeof item.allowedIp === "string" ? item.allowedIp : "127.0.0.1",
+        createdBy: typeof item.createdBy === "string" ? item.createdBy : null,
       }));
     }
   } catch {

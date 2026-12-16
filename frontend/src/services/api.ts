@@ -19,6 +19,21 @@ export interface ScenarioPreset {
   enabled: boolean;
 }
 
+export interface CampusRecord {
+  id: string;
+  name: string;
+  maxInstructors: number;
+  instructorCount: number;
+}
+
+export interface CampusInstructorRecord {
+  id: string;
+  username: string;
+  displayName: string;
+  active: boolean;
+  createdAt: string;
+}
+
 const AUTH_STORAGE_KEY = "drillsim_zr_auth_v1";
 const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
 
@@ -171,6 +186,89 @@ export function resetTokensApi(): Promise<StudentTokenRecord[]> {
   return requestJson<StudentTokenRecord[]>("/api/tokens/reset", {
     method: "POST",
   });
+}
+
+export function fetchCampusesApi(): Promise<CampusRecord[]> {
+  return requestJson<CampusRecord[]>("/api/campuses");
+}
+
+export function createCampusApi(name: string, maxInstructors: number): Promise<CampusRecord> {
+  return requestJson<CampusRecord>("/api/campuses", {
+    method: "POST",
+    body: JSON.stringify({ name, maxInstructors }),
+  });
+}
+
+export function updateCampusApi(
+  id: string,
+  payload: { name: string; maxInstructors: number }
+): Promise<CampusRecord> {
+  return requestJson<CampusRecord>(`/api/campuses/${encodeURIComponent(id)}`, {
+    method: "PATCH",
+    body: JSON.stringify(payload),
+  });
+}
+
+export function deleteCampusApi(id: string): Promise<void> {
+  return requestJson<void>(`/api/campuses/${encodeURIComponent(id)}`, {
+    method: "DELETE",
+  });
+}
+
+export function fetchCampusInstructorsApi(campusId: string): Promise<CampusInstructorRecord[]> {
+  return requestJson<CampusInstructorRecord[]>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors`
+  );
+}
+
+export function createCampusInstructorApi(
+  campusId: string,
+  payload: { username: string; displayName?: string; password: string }
+): Promise<CampusInstructorRecord> {
+  return requestJson<CampusInstructorRecord>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors`,
+    {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function toggleCampusInstructorApi(
+  campusId: string,
+  userId: string
+): Promise<CampusInstructorRecord> {
+  return requestJson<CampusInstructorRecord>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors/${encodeURIComponent(userId)}/toggle`,
+    { method: "PATCH" }
+  );
+}
+
+export function unassignCampusInstructorApi(
+  campusId: string,
+  userId: string
+): Promise<CampusInstructorRecord> {
+  return requestJson<CampusInstructorRecord>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors/${encodeURIComponent(userId)}/unassign`,
+    { method: "PATCH" }
+  );
+}
+
+export function fetchUnassignedInstructorsApi(): Promise<CampusInstructorRecord[]> {
+  return requestJson<CampusInstructorRecord[]>("/api/instructors/unassigned");
+}
+
+export function assignInstructorApi(
+  campusId: string,
+  userId: string
+): Promise<CampusInstructorRecord> {
+  return requestJson<CampusInstructorRecord>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors/assign`,
+    {
+      method: "POST",
+      body: JSON.stringify({ userId }),
+    }
+  );
 }
 
 export function fetchScenariosApi(): Promise<ScenarioPreset[]> {
