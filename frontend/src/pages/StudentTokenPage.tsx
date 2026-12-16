@@ -124,7 +124,7 @@ export function StudentTokenPage({
           </h2>
         )}
         <p className="form-subtitle">
-          Enter the access token provided by your developer or instructor.
+          Enter the access token provided by your instructor. Quick access only works from the IP address registered with the token.
         </p>
       </div>
 
@@ -157,7 +157,7 @@ export function StudentTokenPage({
             />
           </div>
           <p id="token-helper" className="field-helper">
-            Tokens are issued by the developer to start a student simulation session.
+            Tokens are issued by your instructor and are locked to one registered IP address.
           </p>
         </div>
 

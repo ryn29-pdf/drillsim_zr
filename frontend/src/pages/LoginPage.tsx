@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { FeedbackModal } from "../components/FeedbackModal";
-import { loginInstructorApi, type StoredAuth } from "../services/api";
+import { loginApi, type StoredAuth } from "../services/api";
 
 interface LoginPageProps {
   isActive: boolean;
@@ -98,7 +98,7 @@ export function LoginPage({ isActive, onSelectStudent, onLoginSuccess }: LoginPa
 
     setIsLoading(true);
     try {
-      const nextAuth = await loginInstructorApi(trimmedUsername, password);
+      const nextAuth = await loginApi(trimmedUsername, password);
       onLoginSuccess(nextAuth);
     } catch (err) {
       const message = err instanceof Error ? err.message : "Login failed.";

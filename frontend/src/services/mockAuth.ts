@@ -1,4 +1,4 @@
-export type UserRole = "instructor" | "student";
+export type UserRole = "admin" | "instructor" | "student";
 
 export interface AuthSession {
   role: UserRole;
@@ -14,6 +14,7 @@ export interface StudentTokenRecord {
   usedCount: number;
   maxStudents: number;
   active: boolean;
+  allowedIp: string;
 }
 
 export type ActivityStatus = "Completed" | "In Progress" | "Needs Review";
@@ -62,6 +63,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 18,
     maxStudents: 25,
     active: true,
+    allowedIp: "127.0.0.1",
   },
   {
     id: "tok-2",
@@ -70,6 +72,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 12,
     maxStudents: 20,
     active: true,
+    allowedIp: "127.0.0.1",
   },
   {
     id: "tok-3",
@@ -78,6 +81,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 9,
     maxStudents: 15,
     active: true,
+    allowedIp: "127.0.0.1",
   },
   {
     id: "tok-4",
@@ -86,6 +90,7 @@ export const DEFAULT_TOKENS: StudentTokenRecord[] = [
     usedCount: 0,
     maxStudents: 20,
     active: false,
+    allowedIp: "127.0.0.1",
   },
 ];
 
@@ -274,7 +279,7 @@ export function loadSession(): AuthSession | null {
     if (!raw) return null;
     const parsed = JSON.parse(raw) as Partial<AuthSession>;
     if (
-      (parsed.role === "instructor" || parsed.role === "student") &&
+      (parsed.role === "admin" || parsed.role === "instructor" || parsed.role === "student") &&
       typeof parsed.displayName === "string" &&
       typeof parsed.identifier === "string"
     ) {

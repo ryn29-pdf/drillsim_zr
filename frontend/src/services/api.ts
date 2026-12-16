@@ -2,6 +2,7 @@ import type {
   ActivityRecord,
   AuthSession,
   StudentTokenRecord,
+  UserRole,
 } from "./mockAuth";
 
 export interface StoredAuth {
@@ -19,7 +20,33 @@ export interface ScenarioPreset {
   enabled: boolean;
 }
 
+export interface UserAccountRecord {
+  id: string;
+  username: string;
+  displayName: string;
+  role: UserRole;
+  active: boolean;
+  createdBy: string | null;
+  createdAt: string;
+}
+
+export interface CreateAccountPayload {
+  username: string;
+  displayName?: string;
+  password: string;
+  role: UserRole;
+}
+
 const AUTH_STORAGE_KEY = "drillsim_zr_auth_v1";
+const rawApiBaseUrl = (import.meta.env.VITE_API_BASE_URL ?? "").trim();
+
+export const API_BASE_URL = (rawApiBaseUrl || "http://127.0.0.1:3000").replace(/\/+$/, "");
+
+export function buildWsUrl(path: string): string {
+  const base = new URL(API_BASE_URL, window.location.origin);
+  const protocol = base.protocol === "https:" ? "wss:" : "ws:";
+  return `${protocol}//${base.host}${path}`;
+}
 
 export function loadStoredAuth(): StoredAuth | null {
   try {
@@ -29,7 +56,9 @@ export function loadStoredAuth(): StoredAuth | null {
     if (
       typeof parsed.authToken === "string" &&
       parsed.session &&
-      (parsed.session.role === "instructor" || parsed.session.role === "student")
+      (parsed.session.role === "admin" ||
+        parsed.session.role === "instructor" ||
+        parsed.session.role === "student")
     ) {
       return {
         authToken: parsed.authToken,
@@ -71,7 +100,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
 
   let response: Response;
   try {
-    response = await fetch(url, { ...init, headers });
+    response = await fetch(`${API_BASE_URL}${url}`, { ...init, headers });
   } catch {
     throw new Error("Unable to reach the backend server. Ensure drillsim-backend is running.");
   }
@@ -101,10 +130,7 @@ async function requestJson<T>(url: string, init?: RequestInit): Promise<T> {
   return parsed as T;
 }
 
-export async function loginInstructorApi(
-  username: string,
-  password: string
-): Promise<StoredAuth> {
+export async function loginApi(username: string, password: string): Promise<StoredAuth> {
   const result = await requestJson<StoredAuth>("/api/auth/login", {
     method: "POST",
     body: JSON.stringify({ username, password }),
@@ -132,23 +158,42 @@ export async function logoutApi(): Promise<void> {
   }
 }
 
+export function fetchAccountsApi(): Promise<UserAccountRecord[]> {
+  return requestJson<UserAccountRecord[]>("/api/accounts");
+}
+
+export function createAccountApi(payload: CreateAccountPayload): Promise<UserAccountRecord> {
+  return requestJson<UserAccountRecord>("/api/accounts", {
+    method: "POST",
+    body: JSON.stringify(payload),
+  });
+}
+
 export function fetchTokensApi(): Promise<StudentTokenRecord[]> {
   return requestJson<StudentTokenRecord[]>("/api/tokens");
 }
 
 export function createTokenApi(
   groupLabel: string,
-  maxStudents: number
+  maxStudents: number,
+  allowedIp: string
 ): Promise<StudentTokenRecord> {
   return requestJson<StudentTokenRecord>("/api/tokens", {
     method: "POST",
-    body: JSON.stringify({ groupLabel, maxStudents }),
+    body: JSON.stringify({ groupLabel, maxStudents, allowedIp }),
   });
 }
 
 export function toggleTokenApi(id: string): Promise<StudentTokenRecord> {
   return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(id)}/toggle`, {
     method: "PATCH",
+  });
+}
+
+export function updateTokenIpApi(id: string, allowedIp: string): Promise<StudentTokenRecord> {
+  return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(id)}/ip`, {
+    method: "PATCH",
+    body: JSON.stringify({ allowedIp }),
   });
 }
 

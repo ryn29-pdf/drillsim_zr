@@ -13,6 +13,10 @@ export function App() {
   const [auth, setAuth] = useState<StoredAuth | null>(() => loadStoredAuth());
 
   useEffect(() => {
+    if (auth?.session.role === "admin") {
+      document.title = "Admin Dashboard | DrillSim-ZR v.1.0";
+      return;
+    }
     if (auth?.session.role === "instructor") {
       document.title = "Dashboard | DrillSim-ZR v.1.0";
       return;
@@ -33,7 +37,7 @@ export function App() {
     setView("login");
   }
 
-  if (auth?.session.role === "instructor") {
+  if (auth?.session.role === "admin" || auth?.session.role === "instructor") {
     return <InstructorDashboardPage session={auth.session} onLogout={handleLogout} />;
   }
 

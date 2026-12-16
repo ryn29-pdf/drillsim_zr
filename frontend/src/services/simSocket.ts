@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { buildWsUrl } from "./api";
 
 export type BopValve =
   | "annular"
@@ -86,8 +87,7 @@ export function useSimSession(sessionId: string | null): UseSimSessionResult {
 
   useEffect(() => {
     const activeSessionId = sessionId || "demo-session";
-    const protocol = window.location.protocol === "https:" ? "wss:" : "ws:";
-    const url = `${protocol}//${window.location.host}/ws/sessions/${encodeURIComponent(activeSessionId)}`;
+    const url = buildWsUrl(`/ws/sessions/${encodeURIComponent(activeSessionId)}`);
 
     setStatus("connecting");
     setError(null);
