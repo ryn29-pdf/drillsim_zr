@@ -3,7 +3,7 @@ import { createPortal } from "react-dom";
 
 interface CreateTokenModalProps {
   open: boolean;
-  onCreate: (groupLabel: string, maxStudents: number) => void;
+  onCreate: (groupLabel: string, maxStudents: number, allowedIp: string) => void;
   onClose: () => void;
 }
 
@@ -11,6 +11,7 @@ interface CreateTokenModalProps {
 export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalProps) {
   const [groupLabel, setGroupLabel] = useState("RIG-C3");
   const [maxStudents, setMaxStudents] = useState("25");
+  const [allowedIp, setAllowedIp] = useState("127.0.0.1");
   const [errorMsg, setErrorMsg] = useState("");
   const groupInputRef = useRef<HTMLInputElement>(null);
 
@@ -41,6 +42,7 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
     event.preventDefault();
     const trimmedGroup = groupLabel.trim().toUpperCase();
     const parsedLimit = Number.parseInt(maxStudents, 10);
+    const trimmedIp = allowedIp.trim();
 
     if (!trimmedGroup) {
       setErrorMsg("Please enter a rig or cohort label.");
@@ -53,7 +55,12 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
       return;
     }
 
-    onCreate(trimmedGroup, parsedLimit);
+    if (!trimmedIp) {
+      setErrorMsg("Please enter the allowed IP address for quick access.");
+      return;
+    }
+
+    onCreate(trimmedGroup, parsedLimit, trimmedIp);
   }
 
   return createPortal(
@@ -147,6 +154,26 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
               value={maxStudents}
               onChange={(event) => setMaxStudents(event.target.value)}
             />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="new-token-allowed-ip" className="field-label">
+              Allowed IP Address
+            </label>
+            <input
+              id="new-token-allowed-ip"
+              type="text"
+              className="field-input"
+              placeholder="e.g. 192.168.110.25"
+              maxLength={45}
+              autoComplete="off"
+              spellCheck={false}
+              value={allowedIp}
+              onChange={(event) => setAllowedIp(event.target.value)}
+            />
+            <p className="field-helper">
+              Quick access with this token only works from this IP address.
+            </p>
           </div>
 
           {errorMsg && (
