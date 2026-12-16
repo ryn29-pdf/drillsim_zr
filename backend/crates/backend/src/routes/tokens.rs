@@ -13,6 +13,8 @@ use crate::{
     state::AppState,
 };
 
+const INSTRUCTOR_TOKEN_LIMIT: i64 = 10;
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudentTokenDto {
@@ -22,6 +24,7 @@ pub struct StudentTokenDto {
     pub used_count: i32,
     pub active: bool,
     pub allowed_ip: String,
+    pub created_by: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -89,8 +92,8 @@ pub async fn list_tokens(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
-    let rows: Vec<(String, String, String, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens ORDER BY created_at DESC",
+    let rows: Vec<(String, String, String, i32, bool, String, Option<String>)> = sqlx::query_as(
+        "SELECT t.id, t.group_label, t.code, t.used_count, t.active, t.allowed_ip, u.username FROM tokens t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.created_at DESC",
     )
     .fetch_all(&state.pool)
     .await
@@ -99,13 +102,14 @@ pub async fn list_tokens(
     let items = rows
         .into_iter()
         .map(
-            |(id, group_label, code, used_count, active, allowed_ip)| StudentTokenDto {
+            |(id, group_label, code, used_count, active, allowed_ip, created_by)| StudentTokenDto {
                 id,
                 group_label,
                 code,
                 used_count,
                 active,
                 allowed_ip,
+                created_by,
             },
         )
         .collect();
@@ -121,6 +125,32 @@ pub async fn create_token(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
+    if auth.role == "instructor" {
+        let Some(user_id) = auth.user_id.as_deref() else {
+            return Err(json_error(
+                StatusCode::UNAUTHORIZED,
+                "Session expired or invalid.",
+            ));
+        };
+        let count: (i64,) =
+            sqlx::query_as("SELECT COUNT(*) FROM tokens WHERE created_by = ?")
+                .bind(user_id)
+                .fetch_one(&state.pool)
+                .await
+                .map_err(|err| {
+                    json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}"))
+                })?;
+        if count.0 >= INSTRUCTOR_TOKEN_LIMIT {
+            return Err(json_error(
+                StatusCode::FORBIDDEN,
+                format!(
+                    "Instructors can create at most {} student access tokens.",
+                    INSTRUCTOR_TOKEN_LIMIT
+                ),
+            ));
+        }
+    }
+
     let group_label = payload.group_label.trim().to_uppercase();
     if group_label.is_empty() {
         return Err(json_error(
@@ -133,6 +163,7 @@ pub async fn create_token(
     let id = format!("tok-{}", Uuid::new_v4().simple());
     let code = generate_token_code(&group_label);
     let created_by = auth.user_id;
+    let created_by_username = auth.identifier;
 
     sqlx::query(
         "INSERT INTO tokens (id, group_label, code, used_count, active, allowed_ip, created_by) VALUES (?, ?, ?, 0, TRUE, ?, ?)",
@@ -155,6 +186,7 @@ pub async fn create_token(
             used_count: 0,
             active: true,
             allowed_ip,
+            created_by: Some(created_by_username),
         }),
     ))
 }
@@ -167,15 +199,15 @@ pub async fn toggle_token(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
-    let existing: Option<(String, String, String, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens WHERE id = ?",
+    let existing: Option<(String, String, String, i32, bool, String, Option<String>)> = sqlx::query_as(
+        "SELECT t.id, t.group_label, t.code, t.used_count, t.active, t.allowed_ip, u.username FROM tokens t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (id, group_label, code, used_count, active, allowed_ip) = existing
+    let (id, group_label, code, used_count, active, allowed_ip, created_by) = existing
         .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
     let next_active = !active;
@@ -193,6 +225,7 @@ pub async fn toggle_token(
         used_count,
         active: next_active,
         allowed_ip,
+        created_by,
     }))
 }
 
@@ -205,15 +238,15 @@ pub async fn update_token_ip(
     let auth = require_auth(&state, &headers).await?;
     require_token_manager(&auth.role)?;
 
-    let existing: Option<(String, String, String, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens WHERE id = ?",
+    let existing: Option<(String, String, String, i32, bool, String, Option<String>)> = sqlx::query_as(
+        "SELECT t.id, t.group_label, t.code, t.used_count, t.active, t.allowed_ip, u.username FROM tokens t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?",
     )
     .bind(&id)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (id, group_label, code, used_count, active, _) =
+    let (id, group_label, code, used_count, active, _, created_by) =
         existing.ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
     let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
@@ -232,6 +265,7 @@ pub async fn update_token_ip(
         used_count,
         active,
         allowed_ip,
+        created_by,
     }))
 }
 

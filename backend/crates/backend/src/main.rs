@@ -17,7 +17,7 @@ use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt};
 
 use crate::{
-    routes::{auth, scenarios, tokens, ws},
+    routes::{auth, campuses, scenarios, tokens, ws},
     session::SessionManager,
     state::AppState,
 };
@@ -82,6 +82,34 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/auth/student-token", post(auth::login_student_token))
         .route("/api/auth/logout", post(auth::logout))
         .route("/api/auth/me", get(auth::get_me))
+        .route(
+            "/api/campuses",
+            get(campuses::list_campuses).post(campuses::create_campus),
+        )
+        .route(
+            "/api/campuses/{id}",
+            patch(campuses::update_campus).delete(campuses::delete_campus),
+        )
+        .route(
+            "/api/campuses/{id}/instructors",
+            get(campuses::list_campus_instructors).post(campuses::create_campus_instructor),
+        )
+        .route(
+            "/api/campuses/{id}/instructors/assign",
+            post(campuses::assign_instructor),
+        )
+        .route(
+            "/api/campuses/{id}/instructors/{user_id}/toggle",
+            patch(campuses::toggle_instructor),
+        )
+        .route(
+            "/api/campuses/{id}/instructors/{user_id}/unassign",
+            patch(campuses::unassign_instructor),
+        )
+        .route(
+            "/api/instructors/unassigned",
+            get(campuses::list_unassigned_instructors),
+        )
         .route("/api/tokens", get(tokens::list_tokens).post(tokens::create_token))
         .route("/api/tokens/reset", post(tokens::reset_tokens))
         .route("/api/tokens/{id}/toggle", patch(tokens::toggle_token))

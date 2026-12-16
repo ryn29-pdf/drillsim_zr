@@ -5,7 +5,6 @@ use axum::{
 };
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
-use sqlx::MySqlPool;
 use uuid::Uuid;
 
 use crate::{
@@ -132,16 +131,6 @@ fn validate_password(password: &str) -> Result<(), (StatusCode, Json<ApiError>)>
         ));
     }
     Ok(())
-}
-
-async fn instructor_count(pool: &MySqlPool, campus_id: &str) -> Result<i64, sqlx::Error> {
-    let count: (i64,) = sqlx::query_as(
-        "SELECT COUNT(*) FROM users WHERE campus_id = ? AND role_id = 'instructor'",
-    )
-    .bind(campus_id)
-    .fetch_one(pool)
-    .await?;
-    Ok(count.0)
 }
 
 pub async fn list_campuses(
