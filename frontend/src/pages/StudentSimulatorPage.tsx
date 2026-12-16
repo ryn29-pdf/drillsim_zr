@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { BopScreenConsole } from "../components/bop-screen/BopScreenConsole";
-import { ManifoldScreenConsole } from "../components/manifold-screen/ManifoldScreenConsole";
+import { RemoteChokeConsole } from "../components/remote-choke/RemoteChokeConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
-import { RemoteChokeControlPanel } from "../components/remote-choke-control-panel/RemoteChokeControlPanel";
+import { StandpipeAndChokeManifoldsConsole } from "../components/standpipe-and-choke-manifolds/StandpipeAndChokeManifoldsConsole";
+import { SurfaceBopControlConsole } from "../components/surface-bop-control/SurfaceBopControlConsole";
 import { useSimSession } from "../services/simSocket";
 
 type StudentModuleId =
   | "dashboard"
   | "surface-graphics"
-  | "manifold-screen"
-  | "remote-choke-control-panel"
-  | "bop-screen"
+  | "standpipe-and-choke-manifolds"
+  | "remote-choke"
+  | "surface-bop-control"
   | "data"
-  | "accumulator"
-  | "mudpump";
+  | "mud-pump-tank-line-up"
+  | "accumulator";
 
 interface StudentModuleItem {
   id: StudentModuleId;
@@ -35,22 +35,22 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Surface graphics overview, drawworks, hook load, block position, and tripping controls.",
   },
   {
-    id: "manifold-screen",
-    label: "Manifold Screen",
-    icon: "/icons/student/manifold-screen.png",
-    subtitle: "Manifold screen with choke line routing, manual choke valves, and standpipe manifold layout.",
+    id: "standpipe-and-choke-manifolds",
+    label: "Standpipe and Choke Manifolds",
+    icon: "/icons/student/standpipe-and-choke-manifolds.png",
+    subtitle: "Standpipe and choke manifolds with choke line routing and manual choke valves.",
   },
   {
-    id: "remote-choke-control-panel",
-    label: "Remote Choke Control Panel",
-    icon: "/icons/student/remote-choke-control-panel.png",
-    subtitle: "Remote choke control panel with drillpipe pressure, casing pressure, and choke lever.",
+    id: "remote-choke",
+    label: "Remote Choke",
+    icon: "/icons/student/remote-choke.png",
+    subtitle: "Remote choke console with drillpipe pressure, casing pressure, and choke lever.",
   },
   {
-    id: "bop-screen",
-    label: "BOP Screen",
-    icon: "/icons/student/bop-screen.png",
-    subtitle: "BOP screen with annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
+    id: "surface-bop-control",
+    label: "Surface BOP Control",
+    icon: "/icons/student/surface-bop-control.png",
+    subtitle: "Surface BOP control with annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
   },
   {
     id: "data",
@@ -59,16 +59,16 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Real-time drilling telemetry, pit volume, and well control parameters.",
   },
   {
+    id: "mud-pump-tank-line-up",
+    label: "Mud Pump & Tank Line Up",
+    icon: "/icons/student/mud-pump-tank-line-up.png",
+    subtitle: "Mud pump stroke rate (SPM), standpipe pressure, tank line up, and circulation system.",
+  },
+  {
     id: "accumulator",
     label: "Accumulator",
     icon: "/icons/student/accumulator.png",
     subtitle: "Hydraulic accumulator bottle bank, manifold, and annular pressures.",
-  },
-  {
-    id: "mudpump",
-    label: "MudPump",
-    icon: "/icons/student/mudpump.png",
-    subtitle: "Pump stroke rate (SPM), standpipe pressure, and circulation system.",
   },
 ];
 
@@ -118,9 +118,9 @@ export function StudentSimulatorPage({
   const currentModule =
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
   const isConsoleModule =
-    activeModule === "remote-choke-control-panel" ||
-    activeModule === "bop-screen" ||
-    activeModule === "manifold-screen";
+    activeModule === "remote-choke" ||
+    activeModule === "surface-bop-control" ||
+    activeModule === "standpipe-and-choke-manifolds";
 
   return (
     <div className={`sim-shell${isConsoleModule ? " sim-shell--console" : ""}`}>
@@ -220,12 +220,12 @@ export function StudentSimulatorPage({
         >
           {activeModule === "dashboard" ? (
             <SimulatorHomeCard headingId="student-page-heading" />
-          ) : activeModule === "remote-choke-control-panel" ? (
-            <RemoteChokeControlPanel />
-          ) : activeModule === "bop-screen" ? (
-            <BopScreenConsole />
-          ) : activeModule === "manifold-screen" ? (
-            <ManifoldScreenConsole />
+          ) : activeModule === "remote-choke" ? (
+            <RemoteChokeConsole />
+          ) : activeModule === "surface-bop-control" ? (
+            <SurfaceBopControlConsole />
+          ) : activeModule === "standpipe-and-choke-manifolds" ? (
+            <StandpipeAndChokeManifoldsConsole />
           ) : (
             <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
               {error && (
@@ -244,7 +244,7 @@ export function StudentSimulatorPage({
               ) : (
                 <>
 
-                  {activeModule === "mudpump" && (
+                  {activeModule === "mud-pump-tank-line-up" && (
                     <div className="sim-console-body">
                       <div className="sim-metrics-grid">
                         <div className="sim-metric-box">
@@ -263,11 +263,11 @@ export function StudentSimulatorPage({
 
                       <div className="sim-controls-stack">
                         <div className="sim-slider-row">
-                          <label htmlFor="mudpump-1-spm" className="sim-slider-label">
+                          <label htmlFor="mud-pump-tank-line-up-1-spm" className="sim-slider-label">
                             Mud Pump 1 Speed ({fmt(telemetry.pump1_spm, 0)} SPM)
                           </label>
                           <input
-                            id="mudpump-1-spm"
+                            id="mud-pump-tank-line-up-1-spm"
                             type="range"
                             min={0}
                             max={140}
@@ -276,7 +276,7 @@ export function StudentSimulatorPage({
                             className="sim-range"
                             onChange={(e) =>
                               sendCommand({
-                                type: "set_mud_pump_spm",
+                                type: "set_mud_pump_tank_line_up_spm",
                                 payload: { pump: 1, spm: Number(e.target.value) },
                               })
                             }
@@ -284,11 +284,11 @@ export function StudentSimulatorPage({
                         </div>
 
                         <div className="sim-slider-row">
-                          <label htmlFor="mudpump-2-spm" className="sim-slider-label">
+                          <label htmlFor="mud-pump-tank-line-up-2-spm" className="sim-slider-label">
                             Mud Pump 2 Speed ({fmt(telemetry.pump2_spm, 0)} SPM)
                           </label>
                           <input
-                            id="mudpump-2-spm"
+                            id="mud-pump-tank-line-up-2-spm"
                             type="range"
                             min={0}
                             max={140}
@@ -297,7 +297,7 @@ export function StudentSimulatorPage({
                             className="sim-range"
                             onChange={(e) =>
                               sendCommand({
-                                type: "set_mud_pump_spm",
+                                type: "set_mud_pump_tank_line_up_spm",
                                 payload: { pump: 2, spm: Number(e.target.value) },
                               })
                             }
