@@ -114,32 +114,6 @@ pub async fn require_auth(
     Ok(AuthContext { user_id, role })
 }
 
-async fn create_student_sim_session(
-    state: &AppState,
-    trainee_label: &str,
-) -> Result<String, (StatusCode, Json<ApiError>)> {
-    let sim_session_id = format!("sim-{}", Uuid::new_v4().simple());
-    let session_code = generate_session_code(&state.pool)
-        .await
-        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-    let label: String = trainee_label.chars().take(64).collect();
-
-    sqlx::query(
-        "INSERT INTO sim_sessions (id, session_code, scenario_name, student_token_code, trainee_label, score_pct, status) VALUES (?, ?, ?, NULL, ?, 0, 'In Progress')",
-    )
-    .bind(&sim_session_id)
-    .bind(&session_code)
-    .bind("Kick Detection Drill")
-    .bind(&label)
-    .execute(&state.pool)
-    .await
-    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-
-    let sim_config = load_latest_sim_config(&state.pool).await;
-    state.sessions.get_or_create(sim_session_id.clone(), sim_config);
-    Ok(sim_session_id)
-}
-
 pub async fn login(
     State(state): State<AppState>,
     Json(payload): Json<LoginRequest>,
@@ -190,13 +164,16 @@ pub async fn login(
         ));
     }
 
+    if role != "admin" && role != "instructor" {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Students must sign in with Quick Access using an access token.",
+        ));
+    }
+
     let auth_token = Uuid::new_v4().to_string();
     let logged_in_at = Utc::now().to_rfc3339();
-    let sim_session_id = if role == "student" {
-        Some(create_student_sim_session(&state, &display_name).await?)
-    } else {
-        None
-    };
+    let sim_session_id: Option<String> = None;
 
     sqlx::query(
         "INSERT INTO auth_sessions (token, user_id, sim_session_id, role, display_name, identifier) VALUES (?, ?, ?, ?, ?, ?)",
@@ -236,15 +213,15 @@ pub async fn login_student_token(
         ));
     }
 
-    let row: Option<(String, String, String, i32, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, max_students, active, allowed_ip FROM tokens WHERE code = ?",
+    let row: Option<(String, String, String, i32, bool, String)> = sqlx::query_as(
+        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens WHERE code = ?",
     )
     .bind(&clean_token)
     .fetch_optional(&state.pool)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (token_id, group_label, code, used_count, max_students, active, allowed_ip) = match row {
+    let (token_id, group_label, code, used_count, active, allowed_ip) = match row {
         Some(r) => r,
         None => {
             return Err(json_error(
@@ -279,13 +256,6 @@ pub async fn login_student_token(
             format!(
                 "Quick access is not allowed from your current IP address ({current_ip})."
             ),
-        ));
-    }
-
-    if used_count >= max_students {
-        return Err(json_error(
-            StatusCode::FORBIDDEN,
-            "This access token has reached its student capacity limit.",
         ));
     }
 
