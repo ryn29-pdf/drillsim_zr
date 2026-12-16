@@ -1,5 +1,4 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { CreateAccountModal } from "../components/CreateAccountModal";
 import { CreateTokenModal } from "../components/CreateTokenModal";
 import { EditTokenIpModal } from "../components/EditTokenIpModal";
 import { ExerciseConfigPanel } from "../components/ExerciseConfigPanel";
@@ -18,12 +17,9 @@ import {
   type ChartMode,
   type DashboardPeriod,
   type StudentTokenRecord,
-  type UserRole,
 } from "../services/mockAuth";
 import {
-  createAccountApi,
   createTokenApi,
-  fetchAccountsApi,
   fetchActivitiesApi,
   fetchScenariosApi,
   fetchTokensApi,
@@ -32,7 +28,6 @@ import {
   toggleTokenApi,
   updateTokenIpApi,
   type ScenarioPreset,
-  type UserAccountRecord,
 } from "../services/api";
 
 type NavTabId =
@@ -40,7 +35,6 @@ type NavTabId =
   | "dashboard"
   | "exercise-config"
   | "students"
-  | "accounts"
   | "scenarios"
   | "tokens"
   | "sessions"
@@ -58,31 +52,12 @@ const NAV_ITEMS: NavItem[] = [
   { id: "dashboard", label: "Dashboard", group: "primary" },
   { id: "exercise-config", label: "Exercise Config", group: "primary" },
   { id: "students", label: "Students", group: "primary" },
-  { id: "accounts", label: "Accounts", group: "primary" },
   { id: "scenarios", label: "Scenarios", group: "primary" },
   { id: "tokens", label: "Access Tokens", group: "primary" },
   { id: "sessions", label: "Sessions", group: "management" },
   { id: "reports", label: "Reports", group: "management" },
   { id: "settings", label: "Settings", group: "management" },
 ];
-
-const ADMIN_CREATE_ROLES: UserRole[] = ["admin", "instructor", "student"];
-const INSTRUCTOR_CREATE_ROLES: UserRole[] = ["student"];
-const ROLE_DISPLAY_LABEL: Record<UserRole, string> = {
-  admin: "Admin",
-  instructor: "Instructor",
-  student: "Student",
-};
-
-function formatAccountDate(value: string): string {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) return value;
-  return parsed.toLocaleDateString("en-GB", {
-    day: "2-digit",
-    month: "short",
-    year: "numeric",
-  });
-}
 
 const DEFAULT_SCENARIOS: ScenarioPreset[] = [
   {
