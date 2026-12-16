@@ -4,7 +4,7 @@ use crate::{
     accumulator::AccumulatorState,
     bop::BopState,
     choke::ChokeState,
-    hoisting::HoistingState,
+    surface_graphics::SurfaceGraphicsState,
     mudpump::MudPumpState,
     well::WellState,
 };
@@ -15,7 +15,7 @@ pub struct SimEngine {
     config: SimConfig,
     sim_time_sec: f64,
     paused: bool,
-    hoisting: HoistingState,
+    surface_graphics: SurfaceGraphicsState,
     mudpump: MudPumpState,
     accumulator: AccumulatorState,
     bop: BopState,
@@ -33,7 +33,7 @@ impl SimEngine {
             config,
             sim_time_sec: 0.0,
             paused: false,
-            hoisting: HoistingState::new(md_ft),
+            surface_graphics: SurfaceGraphicsState::new(md_ft),
             mudpump: MudPumpState::default(),
             accumulator: AccumulatorState::new(acc_init),
             bop: BopState::default(),
@@ -53,11 +53,11 @@ impl SimEngine {
             SimCommand::SetMudPumpSpm { pump, spm } => {
                 self.mudpump.set_spm(pump, spm);
             }
-            SimCommand::SetHoisting {
+            SimCommand::SetSurfaceGraphics {
                 hook_speed_ft_min,
                 rotary_rpm,
             } => {
-                self.hoisting.set_controls(hook_speed_ft_min, rotary_rpm);
+                self.surface_graphics.set_controls(hook_speed_ft_min, rotary_rpm);
             }
             SimCommand::SetBopValve { valve, closed } => {
                 if self.bop.set_valve(valve, closed) {
@@ -98,7 +98,7 @@ impl SimEngine {
             return;
         }
         self.sim_time_sec += dt_sec;
-        self.hoisting.step(dt_sec);
+        self.surface_graphics.step(dt_sec);
         self.mudpump.step(dt_sec);
         self.accumulator.step(dt_sec);
 
@@ -129,11 +129,11 @@ impl SimEngine {
             sim_time_sec: (self.sim_time_sec * 10.0).round() / 10.0,
             paused: self.paused,
 
-            bit_depth_ft: self.hoisting.bit_depth_ft,
-            block_position_ft: self.hoisting.block_position_ft,
-            hook_load_klbs: self.hoisting.hook_load_klbs,
-            wob_klbs: self.hoisting.wob_klbs,
-            rotary_rpm: self.hoisting.rotary_rpm,
+            bit_depth_ft: self.surface_graphics.bit_depth_ft,
+            block_position_ft: self.surface_graphics.block_position_ft,
+            hook_load_klbs: self.surface_graphics.hook_load_klbs,
+            wob_klbs: self.surface_graphics.wob_klbs,
+            rotary_rpm: self.surface_graphics.rotary_rpm,
 
             pump1_spm: self.mudpump.pump1_spm,
             pump2_spm: self.mudpump.pump2_spm,

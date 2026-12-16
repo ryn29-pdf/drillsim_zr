@@ -7,7 +7,7 @@ import { useSimSession } from "../services/simSocket";
 
 type StudentModuleId =
   | "dashboard"
-  | "hoisting"
+  | "surface-graphics"
   | "mudpump"
   | "accumulator"
   | "data"
@@ -29,10 +29,10 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     icon: "/icons/student/home.png",
   },
   {
-    id: "hoisting",
-    label: "Hoisting",
-    icon: "/icons/student/hoisting.png",
-    subtitle: "Drawworks, hook load, block position, and tripping controls.",
+    id: "surface-graphics",
+    label: "Surface Graphics",
+    icon: "/icons/student/surface-graphics.png",
+    subtitle: "Surface graphics overview, drawworks, hook load, block position, and tripping controls.",
   },
   {
     id: "mudpump",
@@ -307,7 +307,7 @@ export function StudentSimulatorPage({
                     </div>
                   )}
 
-                  {activeModule === "hoisting" && (
+                  {activeModule === "surface-graphics" && (
                     <div className="sim-console-body">
                       <div className="sim-metrics-grid">
                         <div className="sim-metric-box">
@@ -328,11 +328,11 @@ export function StudentSimulatorPage({
 
                       <div className="sim-controls-stack">
                         <div className="sim-slider-row">
-                          <label htmlFor="hoist-speed" className="sim-slider-label">
+                          <label htmlFor="surface-graphics-speed" className="sim-slider-label">
                             Drawworks Hook Speed ({hookSpeedDraft} ft/min)
                           </label>
                           <input
-                            id="hoist-speed"
+                            id="surface-graphics-speed"
                             type="range"
                             min={-60}
                             max={60}
@@ -343,7 +343,7 @@ export function StudentSimulatorPage({
                               const speed = Number(e.target.value);
                               setHookSpeedDraft(speed);
                               sendCommand({
-                                type: "set_hoisting",
+                                type: "set_surface_graphics",
                                 payload: { hook_speed_ft_min: speed, rotary_rpm: rotaryRpmDraft },
                               });
                             }}
@@ -351,11 +351,11 @@ export function StudentSimulatorPage({
                         </div>
 
                         <div className="sim-slider-row">
-                          <label htmlFor="hoist-rpm" className="sim-slider-label">
+                          <label htmlFor="surface-graphics-rpm" className="sim-slider-label">
                             Top Drive Rotary ({fmt(telemetry.rotary_rpm, 0)} RPM)
                           </label>
                           <input
-                            id="hoist-rpm"
+                            id="surface-graphics-rpm"
                             type="range"
                             min={0}
                             max={180}
@@ -366,7 +366,7 @@ export function StudentSimulatorPage({
                               const rpm = Number(e.target.value);
                               setRotaryRpmDraft(rpm);
                               sendCommand({
-                                type: "set_hoisting",
+                                type: "set_surface_graphics",
                                 payload: { hook_speed_ft_min: hookSpeedDraft, rotary_rpm: rpm },
                               });
                             }}

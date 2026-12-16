@@ -14,7 +14,7 @@ pub struct TelemetryFrame {
     pub sim_time_sec: f64,
     pub paused: bool,
 
-    // Hoisting
+    // Surface Graphics
     pub bit_depth_ft: f64,
     pub block_position_ft: f64,
     pub hook_load_klbs: f64,

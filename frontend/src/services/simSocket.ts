@@ -59,7 +59,7 @@ export interface TelemetryFrame {
 
 export type SimCommand =
   | { type: "set_mud_pump_spm"; payload: { pump: number; spm: number } }
-  | { type: "set_hoisting"; payload: { hook_speed_ft_min: number; rotary_rpm: number } }
+  | { type: "set_surface_graphics"; payload: { hook_speed_ft_min: number; rotary_rpm: number } }
   | { type: "set_bop_valve"; payload: { valve: BopValve; closed: boolean } }
   | { type: "set_choke_opening"; payload: { percent: number } }
   | { type: "set_super_choke_mode"; payload: { remote_active: boolean; opening_percent: number } }

@@ -18,7 +18,7 @@ pub enum SimCommand {
         pump: u8,
         spm: f64,
     },
-    SetHoisting {
+    SetSurfaceGraphics {
         hook_speed_ft_min: f64,
         rotary_rpm: f64,
     },
