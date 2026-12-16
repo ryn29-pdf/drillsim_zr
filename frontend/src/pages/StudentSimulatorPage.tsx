@@ -8,11 +8,11 @@ import { useSimSession } from "../services/simSocket";
 type StudentModuleId =
   | "dashboard"
   | "surface-graphics"
+  | "manifold-screen"
   | "mudpump"
   | "accumulator"
   | "data"
   | "bop"
-  | "manifold-screen"
   | "super-choke";
 
 interface StudentModuleItem {
@@ -33,6 +33,12 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     label: "Surface Graphics",
     icon: "/icons/student/surface-graphics.png",
     subtitle: "Surface graphics overview, drawworks, hook load, block position, and tripping controls.",
+  },
+  {
+    id: "manifold-screen",
+    label: "Manifold Screen",
+    icon: "/icons/student/manifold-screen.png",
+    subtitle: "Manifold screen with choke line routing, manual choke valves, and standpipe manifold layout.",
   },
   {
     id: "mudpump",
@@ -57,12 +63,6 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     label: "BOP",
     icon: "/icons/student/bop.png",
     subtitle: "Annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
-  },
-  {
-    id: "manifold-screen",
-    label: "Manifold Screen",
-    icon: "/icons/student/manifold-screen.png",
-    subtitle: "Manifold screen with choke line routing, manual choke valves, and standpipe manifold layout.",
   },
   {
     id: "super-choke",
