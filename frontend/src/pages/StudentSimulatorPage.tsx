@@ -1,5 +1,5 @@
 import { useState } from "react";
-import { BopConsole } from "../components/bop/BopConsole";
+import { BopScreenConsole } from "../components/bop-screen/BopScreenConsole";
 import { ManifoldScreenConsole } from "../components/manifold-screen/ManifoldScreenConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
 import { SuperChokeConsole } from "../components/super-choke/SuperChokeConsole";
@@ -10,9 +10,9 @@ type StudentModuleId =
   | "surface-graphics"
   | "manifold-screen"
   | "mudpump"
-  | "accumulator"
+  | "bop-screen"
   | "data"
-  | "bop"
+  | "accumulator"
   | "super-choke";
 
 interface StudentModuleItem {
@@ -47,10 +47,10 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Pump stroke rate (SPM), standpipe pressure, and circulation system.",
   },
   {
-    id: "accumulator",
-    label: "Accumulator",
-    icon: "/icons/student/accumulator.png",
-    subtitle: "Hydraulic accumulator bottle bank, manifold, and annular pressures.",
+    id: "bop-screen",
+    label: "BOP Screen",
+    icon: "/icons/student/bop-screen.png",
+    subtitle: "BOP screen with annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
   },
   {
     id: "data",
@@ -59,10 +59,10 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Real-time drilling telemetry, pit volume, and well control parameters.",
   },
   {
-    id: "bop",
-    label: "BOP",
-    icon: "/icons/student/bop.png",
-    subtitle: "Annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
+    id: "accumulator",
+    label: "Accumulator",
+    icon: "/icons/student/accumulator.png",
+    subtitle: "Hydraulic accumulator bottle bank, manifold, and annular pressures.",
   },
   {
     id: "super-choke",
@@ -119,7 +119,7 @@ export function StudentSimulatorPage({
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
   const isConsoleModule =
     activeModule === "super-choke" ||
-    activeModule === "bop" ||
+    activeModule === "bop-screen" ||
     activeModule === "manifold-screen";
 
   return (
@@ -222,8 +222,8 @@ export function StudentSimulatorPage({
             <SimulatorHomeCard headingId="student-page-heading" />
           ) : activeModule === "super-choke" ? (
             <SuperChokeConsole />
-          ) : activeModule === "bop" ? (
-            <BopConsole />
+          ) : activeModule === "bop-screen" ? (
+            <BopScreenConsole />
           ) : activeModule === "manifold-screen" ? (
             <ManifoldScreenConsole />
           ) : (

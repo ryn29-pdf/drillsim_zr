@@ -1,18 +1,18 @@
-export type BopLcdId =
+export type BopScreenLcdId =
   | "value_annular_pressure"
   | "value_manifold_pressure"
   | "value_flow_meter"
   | "value_accumulator_pressure"
   | "value_air_pressure";
 
-export type BopLcdAlias =
+export type BopScreenLcdAlias =
   | "annularPressure"
   | "manifoldPressure"
   | "flowMeter"
   | "accumulatorPressure"
   | "airPressure";
 
-export type BopValveKey =
+export type BopScreenValveKey =
   | "annular"
   | "upper_rams"
   | "blind_rams"
@@ -20,41 +20,41 @@ export type BopValveKey =
   | "choke_line"
   | "lower_rams";
 
-export type BopValveState = "open" | "close";
-export type BopButtonMode = "neutral" | "green" | "red";
+export type BopScreenValveState = "open" | "close";
+export type BopScreenButtonMode = "neutral" | "green" | "red";
 
-export interface BopButtonPalette {
+export interface BopScreenButtonPalette {
   base: string;
   tl: string;
   br: string;
 }
 
-export interface BopButtonPaletteSet {
-  raised: BopButtonPalette;
-  pressed: BopButtonPalette;
+export interface BopScreenButtonPaletteSet {
+  raised: BopScreenButtonPalette;
+  pressed: BopScreenButtonPalette;
 }
 
-export interface BopLcdSpec {
+export interface BopScreenLcdSpec {
   rightX: number;
   y0: number;
 }
 
-export interface BopValveSpec {
-  key: BopValveKey;
+export interface BopScreenValveSpec {
+  key: BopScreenValveKey;
   openId: string;
   closeId: string;
-  initial: BopValveState;
+  initial: BopScreenValveState;
 }
 
-export interface BopCallbacks {
-  onValveChange?: (key: BopValveKey, state: BopValveState) => void;
+export interface BopScreenCallbacks {
+  onValveChange?: (key: BopScreenValveKey, state: BopScreenValveState) => void;
   onAccumulatorPumpChange?: (on: boolean) => void;
   onButtonPress?: (buttonId: string) => void;
 }
 
-export interface BopController {
-  setLCD: (key: BopLcdAlias | BopLcdId, value: string | number) => void;
-  setValve: (key: BopValveKey, state: BopValveState) => void;
+export interface BopScreenController {
+  setLCD: (key: BopScreenLcdAlias | BopScreenLcdId, value: string | number) => void;
+  setValve: (key: BopScreenValveKey, state: BopScreenValveState) => void;
   setAccumulatorPump: (on: boolean) => void;
   destroy: () => void;
 }
@@ -93,7 +93,7 @@ export const DIGIT_MAP: Record<string, readonly string[]> = {
   "-": ["g"],
 };
 
-export const LCD_SPECS: Record<BopLcdId, BopLcdSpec> = {
+export const LCD_SPECS: Record<BopScreenLcdId, BopScreenLcdSpec> = {
   value_annular_pressure: { rightX: 939.0, y0: 46.5 },
   value_manifold_pressure: { rightX: 939.0, y0: 133.5 },
   value_flow_meter: { rightX: 939.0, y0: 251.5 },
@@ -101,7 +101,7 @@ export const LCD_SPECS: Record<BopLcdId, BopLcdSpec> = {
   value_air_pressure: { rightX: 939.0, y0: 432.5 },
 };
 
-export const LCD_ALIASES: Record<BopLcdAlias, BopLcdId> = {
+export const LCD_ALIASES: Record<BopScreenLcdAlias, BopScreenLcdId> = {
   annularPressure: "value_annular_pressure",
   manifoldPressure: "value_manifold_pressure",
   flowMeter: "value_flow_meter",
@@ -109,7 +109,7 @@ export const LCD_ALIASES: Record<BopLcdAlias, BopLcdId> = {
   airPressure: "value_air_pressure",
 };
 
-export const BTN_PALETTES: Record<BopButtonMode, BopButtonPaletteSet> = {
+export const BTN_PALETTES: Record<BopScreenButtonMode, BopScreenButtonPaletteSet> = {
   neutral: {
     raised: { base: "#BFBFBF", tl: "#EFEFEF", br: "#555555" },
     pressed: { base: "#B3B3B3", tl: "#555555", br: "#EFEFEF" },
@@ -124,7 +124,7 @@ export const BTN_PALETTES: Record<BopButtonMode, BopButtonPaletteSet> = {
   },
 };
 
-export const BOP_VALVES: readonly BopValveSpec[] = [
+export const BOP_SCREEN_VALVES: readonly BopScreenValveSpec[] = [
   { key: "annular", openId: "btn_annular_open", closeId: "btn_annular_close", initial: "open" },
   { key: "upper_rams", openId: "btn_upper_rams_open", closeId: "btn_upper_rams_close", initial: "open" },
   { key: "blind_rams", openId: "btn_blind_rams_open", closeId: "btn_blind_rams_close", initial: "open" },

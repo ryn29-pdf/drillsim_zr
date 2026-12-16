@@ -1,17 +1,17 @@
 import { useEffect, useRef } from "react";
-import consoleSvgMarkup from "../../assets/bop/console-base.svg?raw";
-import type { BopCallbacks } from "./bopConfig";
-import { mountBopConsole } from "./bopEngine";
-import "./bop.css";
+import consoleSvgMarkup from "../../assets/bop-screen/console-base.svg?raw";
+import type { BopScreenCallbacks } from "./bopScreenConfig";
+import { mountBopScreenConsole } from "./bopScreenEngine";
+import "./bop-screen.css";
 
-interface BopConsoleProps {
-  callbacks?: BopCallbacks;
+interface BopScreenConsoleProps {
+  callbacks?: BopScreenCallbacks;
 }
 
-/** Student Blowout Preventer console mounted inside a 16:9 zero-scroll container. */
-export function BopConsole({ callbacks }: BopConsoleProps) {
+/** Student BOP Screen console mounted inside a 16:9 zero-scroll container. */
+export function BopScreenConsole({ callbacks }: BopScreenConsoleProps) {
   const stageRef = useRef<HTMLDivElement | null>(null);
-  const callbacksRef = useRef<BopCallbacks | undefined>(callbacks);
+  const callbacksRef = useRef<BopScreenCallbacks | undefined>(callbacks);
   callbacksRef.current = callbacks;
 
   useEffect(() => {
@@ -22,7 +22,7 @@ export function BopConsole({ callbacks }: BopConsoleProps) {
     const svgRoot = stage.querySelector("svg");
     if (!(svgRoot instanceof SVGSVGElement)) return;
 
-    const controller = mountBopConsole(svgRoot, {
+    const controller = mountBopScreenConsole(svgRoot, {
       onValveChange: (key, state) => callbacksRef.current?.onValveChange?.(key, state),
       onAccumulatorPumpChange: (on) => callbacksRef.current?.onAccumulatorPumpChange?.(on),
       onButtonPress: (id) => callbacksRef.current?.onButtonPress?.(id),
@@ -35,11 +35,11 @@ export function BopConsole({ callbacks }: BopConsoleProps) {
   }, []);
 
   return (
-    <div className="bop-fit w-full h-full flex items-center justify-center">
+    <div className="bop-screen-fit w-full h-full flex items-center justify-center">
       <div
         ref={stageRef}
-        aria-label="Blowout Preventer Simulator Console"
-        className="bop-stage relative rounded-xl overflow-hidden bg-[#CA3614] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
+        aria-label="BOP Screen Simulator Console"
+        className="bop-screen-stage relative rounded-xl overflow-hidden bg-[#CA3614] border border-neutral-800 shadow-[0_20px_56px_rgba(0,0,0,0.65)]"
       />
     </div>
   );

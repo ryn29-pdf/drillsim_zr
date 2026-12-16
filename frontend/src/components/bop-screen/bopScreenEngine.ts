@@ -1,5 +1,5 @@
 import {
-  BOP_VALVES,
+  BOP_SCREEN_VALVES,
   BTN_PALETTES,
   COMMA_PATH,
   DIGIT_MAP,
@@ -10,14 +10,14 @@ import {
   LCD_SPECS,
   MOMENTARY_BUTTON_IDS,
   SEG_DEFS,
-  type BopButtonMode,
-  type BopCallbacks,
-  type BopController,
-  type BopLcdAlias,
-  type BopLcdId,
-  type BopValveKey,
-  type BopValveState,
-} from "./bopConfig";
+  type BopScreenButtonMode,
+  type BopScreenCallbacks,
+  type BopScreenController,
+  type BopScreenLcdAlias,
+  type BopScreenLcdId,
+  type BopScreenValveKey,
+  type BopScreenValveState,
+} from "./bopScreenConfig";
 
 const SVG_NS = "http://www.w3.org/2000/svg";
 
@@ -34,20 +34,20 @@ function createSvgElement<K extends keyof SVGElementTagNameMap>(
   return el;
 }
 
-/** Mounts interactive button visual feedback and zero-initialized LCD readouts on the BOP SVG. */
-export function mountBopConsole(
+/** Mounts interactive button visual feedback and zero-initialized LCD readouts on the BOP Screen SVG. */
+export function mountBopScreenConsole(
   svgRoot: SVGSVGElement,
-  callbacks?: BopCallbacks
-): BopController {
+  callbacks?: BopScreenCallbacks
+): BopScreenController {
   const ac = new AbortController();
   const listenerOpts = { signal: ac.signal };
 
   const byId = (id: string): SVGElement | null =>
     svgRoot.querySelector<SVGElement>(`[id="${id}"]`);
 
-  function renderRedLcd(key: BopLcdAlias | BopLcdId, value: string | number): void {
-    const resolvedId: BopLcdId =
-      key in LCD_ALIASES ? LCD_ALIASES[key as BopLcdAlias] : (key as BopLcdId);
+  function renderRedLcd(key: BopScreenLcdAlias | BopScreenLcdId, value: string | number): void {
+    const resolvedId: BopScreenLcdId =
+      key in LCD_ALIASES ? LCD_ALIASES[key as BopScreenLcdAlias] : (key as BopScreenLcdId);
     const spec = LCD_SPECS[resolvedId];
     const group = byId(resolvedId);
     if (!spec || !group) return;
@@ -108,7 +108,7 @@ export function mountBopConsole(
     }
   }
 
-  function setButtonVisual(baseId: string, mode: BopButtonMode, pressed: boolean): void {
+  function setButtonVisual(baseId: string, mode: BopScreenButtonMode, pressed: boolean): void {
     const bgGroup = byId(`${baseId}_bg`);
     const labelGroup = byId(`${baseId}_label`);
     if (!bgGroup) return;
@@ -131,7 +131,7 @@ export function mountBopConsole(
     }
   }
 
-  const valveStates: Record<BopValveKey, BopValveState> = {
+  const valveStates: Record<BopScreenValveKey, BopScreenValveState> = {
     annular: "open",
     upper_rams: "open",
     blind_rams: "open",
@@ -139,7 +139,7 @@ export function mountBopConsole(
     choke_line: "close",
     lower_rams: "open",
   };
-  for (const v of BOP_VALVES) {
+  for (const v of BOP_SCREEN_VALVES) {
     valveStates[v.key] = v.initial;
   }
 
@@ -166,7 +166,7 @@ export function mountBopConsole(
     );
     updateAccumulatorLabel();
 
-    for (const v of BOP_VALVES) {
+    for (const v of BOP_SCREEN_VALVES) {
       const isOpen = valveStates[v.key] === "open";
       setButtonVisual(v.openId, isOpen ? "green" : "neutral", pressedBtn === v.openId);
       setButtonVisual(v.closeId, isOpen ? "neutral" : "red", pressedBtn === v.closeId);
@@ -239,7 +239,7 @@ export function mountBopConsole(
     callbacks?.onAccumulatorPumpChange?.(accumulatorPumpOn);
   });
 
-  for (const v of BOP_VALVES) {
+  for (const v of BOP_SCREEN_VALVES) {
     bindMomentaryButton(v.openId, () => {
       valveStates[v.key] = "open";
       callbacks?.onValveChange?.(v.key, "open");
@@ -256,7 +256,7 @@ export function mountBopConsole(
 
   return {
     setLCD: renderRedLcd,
-    setValve(key: BopValveKey, state: BopValveState) {
+    setValve(key: BopScreenValveKey, state: BopScreenValveState) {
       valveStates[key] = state;
       updateAllButtonVisuals();
     },
