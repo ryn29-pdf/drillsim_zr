@@ -1,5 +1,5 @@
 #[derive(Debug, Clone)]
-pub struct HoistingState {
+pub struct SurfaceGraphicsState {
     pub bit_depth_ft: f64,
     pub block_position_ft: f64,
     pub hook_speed_ft_min: f64,
@@ -9,7 +9,7 @@ pub struct HoistingState {
     hole_bottom_ft: f64,
 }
 
-impl HoistingState {
+impl SurfaceGraphicsState {
     pub fn new(md_ft: f64) -> Self {
         Self {
             bit_depth_ft: md_ft,
