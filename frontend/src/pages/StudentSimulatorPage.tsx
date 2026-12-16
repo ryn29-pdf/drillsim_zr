@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { BopConsole } from "../components/bop/BopConsole";
+import { ChokeManifoldConsole } from "../components/choke-manifold/ChokeManifoldConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
 import { SuperChokeConsole } from "../components/super-choke/SuperChokeConsole";
 import { useSimSession } from "../services/simSocket";
@@ -116,7 +117,10 @@ export function StudentSimulatorPage({
 
   const currentModule =
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
-  const isConsoleModule = activeModule === "super-choke" || activeModule === "bop";
+  const isConsoleModule =
+    activeModule === "super-choke" ||
+    activeModule === "bop" ||
+    activeModule === "choke-manifold";
 
   return (
     <div className={`sim-shell${isConsoleModule ? " sim-shell--console" : ""}`}>
@@ -220,6 +224,8 @@ export function StudentSimulatorPage({
             <SuperChokeConsole />
           ) : activeModule === "bop" ? (
             <BopConsole />
+          ) : activeModule === "choke-manifold" ? (
+            <ChokeManifoldConsole />
           ) : (
             <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
               {error && (
@@ -396,46 +402,6 @@ export function StudentSimulatorPage({
                         >
                           {telemetry.charging ? "Charging Bank..." : "Recharge Accumulator"}
                         </button>
-                      </div>
-                    </div>
-                  )}
-
-                  {activeModule === "choke-manifold" && (
-                    <div className="sim-console-body">
-                      <div className="sim-metrics-grid">
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Choke Opening</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.choke_opening_pct, 0)}%</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Casing Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.casing_pressure_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Drillpipe Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.drillpipe_pressure_psi, 0)} psi</strong>
-                        </div>
-                      </div>
-
-                      <div className="sim-slider-row">
-                        <label htmlFor="manual-choke-pct" className="sim-slider-label">
-                          Manual Choke Valve Position ({fmt(telemetry.choke_opening_pct, 0)}% Open)
-                        </label>
-                        <input
-                          id="manual-choke-pct"
-                          type="range"
-                          min={0}
-                          max={100}
-                          step={5}
-                          value={telemetry.choke_opening_pct}
-                          className="sim-range"
-                          onChange={(e) =>
-                            sendCommand({
-                              type: "set_choke_opening",
-                              payload: { percent: Number(e.target.value) },
-                            })
-                          }
-                        />
                       </div>
                     </div>
                   )}
