@@ -269,6 +269,48 @@ async fn fetch_campus(pool: &MySqlPool, id: &str) -> Result<Option<CampusDto>, s
     ))
 }
 
+pub async fn get_my_campus(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+) -> Result<Json<CampusDto>, (StatusCode, Json<ApiError>)> {
+    let auth = require_auth(&state, &headers).await?;
+    if auth.role != "instructor" {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Only instructors have a campus profile.",
+        ));
+    }
+
+    let Some(user_id) = auth.user_id.as_deref() else {
+        return Err(json_error(
+            StatusCode::UNAUTHORIZED,
+            "Session expired or invalid.",
+        ));
+    };
+
+    let row: Option<(Option<String>,)> = sqlx::query_as(
+        "SELECT campus_id FROM users WHERE id = ? AND role_id = 'instructor'",
+    )
+    .bind(user_id)
+    .fetch_optional(&state.pool)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let Some((Some(campus_id),)) = row else {
+        return Err(json_error(
+            StatusCode::NOT_FOUND,
+            "This instructor is not assigned to a campus yet.",
+        ));
+    };
+
+    let campus = fetch_campus(&state.pool, &campus_id)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Campus not found."))?;
+
+    Ok(Json(campus))
+}
+
 pub async fn list_campuses(
     State(state): State<AppState>,
     headers: HeaderMap,

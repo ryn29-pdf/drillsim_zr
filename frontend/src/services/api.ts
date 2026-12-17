@@ -195,6 +195,10 @@ export function fetchCampusesApi(): Promise<CampusRecord[]> {
   return requestJson<CampusRecord[]>("/api/campuses");
 }
 
+export function fetchMyCampusApi(): Promise<CampusRecord> {
+  return requestJson<CampusRecord>("/api/instructor/campus");
+}
+
 export function createCampusApi(payload: {
   name: string;
   maxInstructors: number;
