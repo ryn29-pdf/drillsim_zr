@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { MudPumpTankLineUpConsole } from "../components/mud-pump-tank-line-up/MudPumpTankLineUpConsole";
 import { RemoteChokeConsole } from "../components/remote-choke/RemoteChokeConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
 import { StandpipeAndChokeManifoldsConsole } from "../components/standpipe-and-choke-manifolds/StandpipeAndChokeManifoldsConsole";
@@ -120,7 +121,8 @@ export function StudentSimulatorPage({
   const isConsoleModule =
     activeModule === "remote-choke" ||
     activeModule === "surface-bop-control" ||
-    activeModule === "standpipe-and-choke-manifolds";
+    activeModule === "standpipe-and-choke-manifolds" ||
+    activeModule === "mud-pump-tank-line-up";
 
   return (
     <div className={`sim-shell${isConsoleModule ? " sim-shell--console" : ""}`}>
@@ -226,6 +228,8 @@ export function StudentSimulatorPage({
             <SurfaceBopControlConsole />
           ) : activeModule === "standpipe-and-choke-manifolds" ? (
             <StandpipeAndChokeManifoldsConsole />
+          ) : activeModule === "mud-pump-tank-line-up" ? (
+            <MudPumpTankLineUpConsole />
           ) : (
             <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
               {error && (
@@ -243,70 +247,6 @@ export function StudentSimulatorPage({
                 </div>
               ) : (
                 <>
-
-                  {activeModule === "mud-pump-tank-line-up" && (
-                    <div className="sim-console-body">
-                      <div className="sim-metrics-grid">
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Total Flow</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.total_flow_gpm, 1)} GPM</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Standpipe Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.standpipe_pressure_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Total Strokes</span>
-                          <strong className="sim-metric-val">{telemetry.total_strokes.toLocaleString("en-US")}</strong>
-                        </div>
-                      </div>
-
-                      <div className="sim-controls-stack">
-                        <div className="sim-slider-row">
-                          <label htmlFor="mud-pump-tank-line-up-1-spm" className="sim-slider-label">
-                            Mud Pump 1 Speed ({fmt(telemetry.pump1_spm, 0)} SPM)
-                          </label>
-                          <input
-                            id="mud-pump-tank-line-up-1-spm"
-                            type="range"
-                            min={0}
-                            max={140}
-                            step={5}
-                            value={telemetry.pump1_spm}
-                            className="sim-range"
-                            onChange={(e) =>
-                              sendCommand({
-                                type: "set_mud_pump_tank_line_up_spm",
-                                payload: { pump: 1, spm: Number(e.target.value) },
-                              })
-                            }
-                          />
-                        </div>
-
-                        <div className="sim-slider-row">
-                          <label htmlFor="mud-pump-tank-line-up-2-spm" className="sim-slider-label">
-                            Mud Pump 2 Speed ({fmt(telemetry.pump2_spm, 0)} SPM)
-                          </label>
-                          <input
-                            id="mud-pump-tank-line-up-2-spm"
-                            type="range"
-                            min={0}
-                            max={140}
-                            step={5}
-                            value={telemetry.pump2_spm}
-                            className="sim-range"
-                            onChange={(e) =>
-                              sendCommand({
-                                type: "set_mud_pump_tank_line_up_spm",
-                                payload: { pump: 2, spm: Number(e.target.value) },
-                              })
-                            }
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {activeModule === "surface-graphics" && (
                     <div className="sim-console-body">
                       <div className="sim-metrics-grid">
