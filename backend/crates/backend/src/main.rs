@@ -105,6 +105,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             post(campuses::assign_instructor),
         )
         .route(
+            "/api/campuses/{id}/instructors/{user_id}",
+            patch(campuses::update_instructor).delete(campuses::delete_instructor),
+        )
+        .route(
             "/api/campuses/{id}/instructors/{user_id}/toggle",
             patch(campuses::toggle_instructor),
         )

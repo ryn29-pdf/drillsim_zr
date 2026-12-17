@@ -74,6 +74,14 @@ pub struct CreateInstructorRequest {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
+pub struct UpdateInstructorRequest {
+    pub username: Option<String>,
+    pub display_name: Option<String>,
+    pub password: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct AssignInstructorRequest {
     pub user_id: String,
 }
@@ -746,6 +754,164 @@ pub async fn create_campus_instructor(
             created_at: created_at.to_rfc3339(),
         }),
     ))
+}
+
+pub async fn update_instructor(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, user_id)): Path<(String, String)>,
+    Json(payload): Json<UpdateInstructorRequest>,
+) -> Result<Json<InstructorDto>, (StatusCode, Json<ApiError>)> {
+    require_admin(&state, &headers).await?;
+
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let existing: Option<(String, String, bool, DateTime<Utc>)> = sqlx::query_as(
+        "SELECT username, display_name, active, created_at FROM users WHERE id = ? AND campus_id = ? AND role_id = 'instructor' FOR UPDATE",
+    )
+    .bind(&user_id)
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let (current_username, current_display_name, active, created_at) = existing
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Instructor not found in this campus."))?;
+
+    let next_username = match payload.username.as_deref() {
+        Some(value) => validate_username(value)?,
+        None => current_username,
+    };
+
+    let next_display_name = match payload.display_name.as_deref() {
+        Some(value) => {
+            let trimmed = value.trim();
+            if trimmed.is_empty() {
+                next_username.clone()
+            } else if trimmed.chars().count() > 120 {
+                return Err(json_error(
+                    StatusCode::BAD_REQUEST,
+                    "Display name must be 120 characters or fewer.",
+                ));
+            } else {
+                trimmed.to_string()
+            }
+        }
+        None => current_display_name,
+    };
+
+    let next_password_hash = match payload.password.as_deref() {
+        Some(value) if !value.is_empty() => {
+            validate_password(value)?;
+            Some(
+                hash_password(value)
+                    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, err))?,
+            )
+        }
+        _ => None,
+    };
+
+    let duplicate: Option<(String,)> =
+        sqlx::query_as("SELECT id FROM users WHERE username = ? AND id <> ?")
+            .bind(&next_username)
+            .bind(&user_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    if duplicate.is_some() {
+        return Err(json_error(
+            StatusCode::CONFLICT,
+            "That username is already taken.",
+        ));
+    }
+
+    sqlx::query(
+        "UPDATE users SET username = ?, display_name = ?, password_hash = COALESCE(?, password_hash) WHERE id = ?",
+    )
+    .bind(&next_username)
+    .bind(&next_display_name)
+    .bind(&next_password_hash)
+    .bind(&user_id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    sqlx::query("UPDATE auth_sessions SET display_name = ?, identifier = ? WHERE user_id = ?")
+        .bind(&next_display_name)
+        .bind(&next_username)
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    tx.commit()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    Ok(Json(InstructorDto {
+        id: user_id,
+        username: next_username,
+        display_name: next_display_name,
+        active,
+        created_at: created_at.to_rfc3339(),
+    }))
+}
+
+pub async fn delete_instructor(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path((id, user_id)): Path<(String, String)>,
+) -> Result<StatusCode, (StatusCode, Json<ApiError>)> {
+    require_admin(&state, &headers).await?;
+
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let existing: Option<(String,)> = sqlx::query_as(
+        "SELECT id FROM users WHERE id = ? AND campus_id = ? AND role_id = 'instructor' FOR UPDATE",
+    )
+    .bind(&user_id)
+    .bind(&id)
+    .fetch_optional(&mut *tx)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    if existing.is_none() {
+        return Err(json_error(
+            StatusCode::NOT_FOUND,
+            "Instructor not found in this campus.",
+        ));
+    }
+
+    sqlx::query("UPDATE tokens SET created_by = NULL WHERE created_by = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    sqlx::query("DELETE FROM auth_sessions WHERE user_id = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    sqlx::query("DELETE FROM users WHERE id = ?")
+        .bind(&user_id)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    tx.commit()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    Ok(StatusCode::NO_CONTENT)
 }
 
 pub async fn toggle_instructor(
