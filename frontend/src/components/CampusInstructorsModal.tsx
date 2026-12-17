@@ -1,13 +1,17 @@
 import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { AddInstructorModal } from "./AddInstructorModal";
+import { EditInstructorModal } from "./EditInstructorModal";
+import { FeedbackModal } from "./FeedbackModal";
 import {
   assignInstructorApi,
   createCampusInstructorApi,
+  deleteCampusInstructorApi,
   fetchCampusInstructorsApi,
   fetchUnassignedInstructorsApi,
   toggleCampusInstructorApi,
   unassignCampusInstructorApi,
+  updateCampusInstructorApi,
   type CampusInstructorRecord,
   type CampusRecord,
 } from "../services/api";
@@ -33,6 +37,9 @@ export function CampusInstructorsModal({
   const [actionError, setActionError] = useState("");
   const [busyId, setBusyId] = useState<string | null>(null);
   const [addOpen, setAddOpen] = useState(false);
+  const [editTarget, setEditTarget] = useState<CampusInstructorRecord | null>(null);
+  const [deleteTarget, setDeleteTarget] = useState<CampusInstructorRecord | null>(null);
+  const [isDeleting, setIsDeleting] = useState(false);
 
   const campusId = campus?.id ?? null;
 
@@ -58,6 +65,9 @@ export function CampusInstructorsModal({
     if (!open || !campusId) return;
     setActionError("");
     setAddOpen(false);
+    setEditTarget(null);
+    setDeleteTarget(null);
+    setIsDeleting(false);
     setInstructors([]);
     setUnassigned([]);
     let cancelled = false;
@@ -88,7 +98,7 @@ export function CampusInstructorsModal({
   }, [open, campusId]);
 
   useEffect(() => {
-    if (!open || addOpen) return;
+    if (!open || addOpen || editTarget || deleteTarget) return;
     function handleKeyDown(event: KeyboardEvent) {
       if (event.key === "Escape") {
         onClose();
@@ -96,7 +106,7 @@ export function CampusInstructorsModal({
     }
     document.addEventListener("keydown", handleKeyDown);
     return () => document.removeEventListener("keydown", handleKeyDown);
-  }, [open, addOpen, onClose]);
+  }, [open, addOpen, editTarget, deleteTarget, onClose]);
 
   if (!open || !campus) return null;
 
@@ -166,13 +176,59 @@ export function CampusInstructorsModal({
     }
   }
 
+  async function handleUpdateInstructor(
+    instructorId: string,
+    displayName: string,
+    username: string,
+    password: string
+  ): Promise<string | null> {
+    if (!campus) return "Campus not found.";
+    try {
+      const updated = await updateCampusInstructorApi(campus.id, instructorId, {
+        username,
+        displayName: displayName || undefined,
+        password: password || undefined,
+      });
+      setInstructors((prev) =>
+        prev.map((item) => (item.id === updated.id ? updated : item))
+      );
+      setEditTarget(null);
+      await onRefreshCampuses();
+      return null;
+    } catch (err) {
+      return err instanceof Error ? err.message : "Unable to update instructor.";
+    }
+  }
+
+  async function handleDeleteInstructor() {
+    if (!campus || !deleteTarget || isDeleting) return;
+    setActionError("");
+    setIsDeleting(true);
+    try {
+      await deleteCampusInstructorApi(campus.id, deleteTarget.id);
+      setInstructors((prev) => prev.filter((item) => item.id !== deleteTarget.id));
+      setDeleteTarget(null);
+      await onRefreshCampuses();
+    } catch (err) {
+      setActionError(err instanceof Error ? err.message : "Unable to delete instructor.");
+      setDeleteTarget(null);
+    } finally {
+      setIsDeleting(false);
+    }
+  }
+
   return createPortal(
     <div
       id="campus-instructors-backdrop"
       className="modal-backdrop"
       role="presentation"
       onClick={(event) => {
-        if (event.target === event.currentTarget && !addOpen) {
+        if (
+          event.target === event.currentTarget &&
+          !addOpen &&
+          !editTarget &&
+          !deleteTarget
+        ) {
           onClose();
         }
       }}
@@ -309,9 +365,25 @@ export function CampusInstructorsModal({
                     type="button"
                     className="dash-table-action"
                     disabled={busyId === instructor.id}
+                    onClick={() => setEditTarget(instructor)}
+                  >
+                    Edit
+                  </button>
+                  <button
+                    type="button"
+                    className="dash-table-action"
+                    disabled={busyId === instructor.id}
                     onClick={() => handleUnassign(instructor)}
                   >
                     Unassign
+                  </button>
+                  <button
+                    type="button"
+                    className="dash-table-action campus-danger-btn"
+                    disabled={busyId === instructor.id || isDeleting}
+                    onClick={() => setDeleteTarget(instructor)}
+                  >
+                    Delete
                   </button>
                 </div>
               </div>
@@ -324,7 +396,7 @@ export function CampusInstructorsModal({
             type="button"
             className="modal-btn modal-btn-ghost"
             onClick={onClose}
-            disabled={addOpen}
+            disabled={addOpen || editTarget !== null}
           >
             Close
           </button>
@@ -337,6 +409,39 @@ export function CampusInstructorsModal({
           onAddNew={handleAddNew}
           onAssign={handleAssign}
           onClose={() => setAddOpen(false)}
+        />
+
+        <EditInstructorModal
+          open={editTarget !== null}
+          campusName={campus.name}
+          instructor={editTarget}
+          onUpdate={(displayName, username, password) =>
+            handleUpdateInstructor(editTarget?.id ?? "", displayName, username, password)
+          }
+          onClose={() => setEditTarget(null)}
+        />
+
+        <FeedbackModal
+          open={deleteTarget !== null}
+          kind="error"
+          title="Delete Instructor"
+          message={
+            deleteTarget
+              ? `Delete ${deleteTarget.displayName} (${deleteTarget.username})? This account will be removed and cannot sign in again. Tokens created by this instructor will stay but lose their owner.`
+              : ""
+          }
+          primaryLabel={isDeleting ? "Deleting..." : "Delete Instructor"}
+          primaryId="confirm-delete-instructor-btn"
+          secondaryLabel="Cancel"
+          secondaryId="cancel-delete-instructor-btn"
+          onPrimary={() => {
+            void handleDeleteInstructor();
+          }}
+          onClose={() => {
+            if (!isDeleting) {
+              setDeleteTarget(null);
+            }
+          }}
         />
       </div>
     </div>,

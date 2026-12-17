@@ -3652,6 +3652,16 @@
   margin-top: 16px;
 }
 
+.campus-danger-btn {
+  border-color: rgba(220, 38, 38, 0.55);
+  color: var(--error-text);
+}
+
+.campus-danger-btn:hover {
+  background-color: rgba(220, 38, 38, 0.14);
+  border-color: var(--error-border);
+}
+
 .campus-card-head {
   display: flex;
   align-items: center;

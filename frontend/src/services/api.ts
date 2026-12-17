@@ -284,6 +284,27 @@ export function unassignCampusInstructorApi(
   );
 }
 
+export function updateCampusInstructorApi(
+  campusId: string,
+  userId: string,
+  payload: { username?: string; displayName?: string; password?: string }
+): Promise<CampusInstructorRecord> {
+  return requestJson<CampusInstructorRecord>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors/${encodeURIComponent(userId)}`,
+    {
+      method: "PATCH",
+      body: JSON.stringify(payload),
+    }
+  );
+}
+
+export function deleteCampusInstructorApi(campusId: string, userId: string): Promise<void> {
+  return requestJson<void>(
+    `/api/campuses/${encodeURIComponent(campusId)}/instructors/${encodeURIComponent(userId)}`,
+    { method: "DELETE" }
+  );
+}
+
 export function fetchUnassignedInstructorsApi(): Promise<CampusInstructorRecord[]> {
   return requestJson<CampusInstructorRecord[]>("/api/instructors/unassigned");
 }
