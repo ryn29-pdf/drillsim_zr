@@ -1,12 +1,15 @@
 import { useEffect, useState } from "react";
-import { CampusFormModal } from "./CampusFormModal";
+import { CampusFormModal, type CampusFormValues } from "./CampusFormModal";
 import { CampusInstructorsModal } from "./CampusInstructorsModal";
 import { FeedbackModal } from "./FeedbackModal";
 import {
   createCampusApi,
   deleteCampusApi,
+  deleteCampusLogoApi,
   fetchCampusesApi,
+  getCampusLogoUrl,
   updateCampusApi,
+  uploadCampusLogoApi,
   type CampusRecord,
 } from "../services/api";
 
@@ -23,6 +26,7 @@ export function CampusesPanel() {
   const [manageCampusId, setManageCampusId] = useState<string | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<CampusRecord | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
+  const [logoVersions, setLogoVersions] = useState<Record<string, number>>({});
 
   async function fetchList(showLoading = false) {
     if (showLoading) {
@@ -72,17 +76,57 @@ export function CampusesPanel() {
     return [...items].sort((a, b) => a.name.localeCompare(b.name));
   }
 
-  async function handleCampusSubmit(name: string, maxInstructors: number): Promise<string | null> {
+  async function handleCampusSubmit(values: CampusFormValues): Promise<string | null> {
     try {
+      let saved: CampusRecord;
       if (formMode === "create") {
-        const created = await createCampusApi(name, maxInstructors);
-        setCampuses((prev) => sortCampuses([...prev, created]));
+        saved = await createCampusApi({
+          name: values.name,
+          maxInstructors: values.maxInstructors,
+          address: values.address || undefined,
+          phone: values.phone || undefined,
+        });
+        setCampuses((prev) => sortCampuses([...prev, saved]));
       } else if (formCampus) {
-        const updated = await updateCampusApi(formCampus.id, { name, maxInstructors });
+        saved = await updateCampusApi(formCampus.id, {
+          name: values.name,
+          maxInstructors: values.maxInstructors,
+          address: values.address || null,
+          phone: values.phone || null,
+        });
         setCampuses((prev) =>
-          sortCampuses(prev.map((item) => (item.id === updated.id ? updated : item)))
+          sortCampuses(prev.map((item) => (item.id === saved.id ? saved : item)))
         );
+      } else {
+        return "Campus not found.";
       }
+
+      if (values.logoDataUrl || values.removeLogo) {
+        try {
+          if (values.logoDataUrl) {
+            saved = await uploadCampusLogoApi(saved.id, values.logoDataUrl);
+            setLogoVersions((prev) => ({ ...prev, [saved.id]: Date.now() }));
+          } else if (values.removeLogo && saved.hasLogo) {
+            saved = await deleteCampusLogoApi(saved.id);
+            setLogoVersions((prev) => {
+              const next = { ...prev };
+              delete next[saved.id];
+              return next;
+            });
+          }
+          setCampuses((prev) =>
+            sortCampuses(prev.map((item) => (item.id === saved.id ? saved : item)))
+          );
+        } catch (err) {
+          const logoError =
+            err instanceof Error ? err.message : "Unable to update campus logo.";
+          setFormOpen(false);
+          setFormCampus(null);
+          setActionError(`Campus saved, but logo update failed: ${logoError}`);
+          return null;
+        }
+      }
+
       setFormOpen(false);
       setFormCampus(null);
       setActionError("");
@@ -163,13 +207,28 @@ export function CampusesPanel() {
           {campuses.map((campus) => (
             <div key={campus.id} className="dash-scenario-card">
               <div className="dash-scenario-head">
-                <div>
-                  <h2 className="dash-panel-title">{campus.name}</h2>
-                  <p className="dash-panel-sub">
-                    {campus.instructorCount} / {campus.maxInstructors} instructors
-                  </p>
+                <div className="campus-card-head">
+                  {campus.hasLogo && (
+                    <img
+                      src={`${getCampusLogoUrl(campus.id)}${
+                        logoVersions[campus.id] ? `?v=${logoVersions[campus.id]}` : ""
+                      }`}
+                      alt={`${campus.name} logo`}
+                      width={56}
+                      height={56}
+                      className="campus-logo-thumb"
+                    />
+                  )}
+                  <div>
+                    <h2 className="dash-panel-title">{campus.name}</h2>
+                    <p className="dash-panel-sub">
+                      {campus.instructorCount} / {campus.maxInstructors} instructors
+                    </p>
+                  </div>
                 </div>
               </div>
+              {campus.address && <p className="dash-panel-sub">{campus.address}</p>}
+              {campus.phone && <p className="dash-panel-sub">{campus.phone}</p>}
               <div className="dash-settings-actions">
                 <button
                   type="button"

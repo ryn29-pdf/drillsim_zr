@@ -24,6 +24,9 @@ export interface CampusRecord {
   name: string;
   maxInstructors: number;
   instructorCount: number;
+  address: string | null;
+  phone: string | null;
+  hasLogo: boolean;
 }
 
 export interface CampusInstructorRecord {
@@ -192,21 +195,48 @@ export function fetchCampusesApi(): Promise<CampusRecord[]> {
   return requestJson<CampusRecord[]>("/api/campuses");
 }
 
-export function createCampusApi(name: string, maxInstructors: number): Promise<CampusRecord> {
+export function createCampusApi(payload: {
+  name: string;
+  maxInstructors: number;
+  address?: string;
+  phone?: string;
+}): Promise<CampusRecord> {
   return requestJson<CampusRecord>("/api/campuses", {
     method: "POST",
-    body: JSON.stringify({ name, maxInstructors }),
+    body: JSON.stringify(payload),
   });
 }
 
 export function updateCampusApi(
   id: string,
-  payload: { name: string; maxInstructors: number }
+  payload: {
+    name: string;
+    maxInstructors: number;
+    address: string | null;
+    phone: string | null;
+  }
 ): Promise<CampusRecord> {
   return requestJson<CampusRecord>(`/api/campuses/${encodeURIComponent(id)}`, {
     method: "PATCH",
     body: JSON.stringify(payload),
   });
+}
+
+export function uploadCampusLogoApi(id: string, logoDataUrl: string): Promise<CampusRecord> {
+  return requestJson<CampusRecord>(`/api/campuses/${encodeURIComponent(id)}/logo`, {
+    method: "PUT",
+    body: JSON.stringify({ logoDataUrl }),
+  });
+}
+
+export function deleteCampusLogoApi(id: string): Promise<CampusRecord> {
+  return requestJson<CampusRecord>(`/api/campuses/${encodeURIComponent(id)}/logo`, {
+    method: "DELETE",
+  });
+}
+
+export function getCampusLogoUrl(id: string): string {
+  return `${API_BASE_URL}/api/campuses/${encodeURIComponent(id)}/logo`;
 }
 
 export function deleteCampusApi(id: string): Promise<void> {

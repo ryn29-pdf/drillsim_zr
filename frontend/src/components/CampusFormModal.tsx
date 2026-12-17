@@ -1,16 +1,25 @@
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type ChangeEvent, type FormEvent } from "react";
 import { createPortal } from "react-dom";
-import type { CampusRecord } from "../services/api";
+import { getCampusLogoUrl, type CampusRecord } from "../services/api";
+
+export interface CampusFormValues {
+  name: string;
+  maxInstructors: number;
+  address: string;
+  phone: string;
+  logoDataUrl: string | null;
+  removeLogo: boolean;
+}
 
 interface CampusFormModalProps {
   open: boolean;
   mode: "create" | "edit";
   initial: CampusRecord | null;
-  onSubmit: (name: string, maxInstructors: number) => Promise<string | null>;
+  onSubmit: (values: CampusFormValues) => Promise<string | null>;
   onClose: () => void;
 }
 
-/** Modal dialog for creating or editing a campus and its instructor limit. */
+/** Modal dialog for creating or editing campus details, contact info, and logo. */
 export function CampusFormModal({
   open,
   mode,
@@ -20,17 +29,33 @@ export function CampusFormModal({
 }: CampusFormModalProps) {
   const [name, setName] = useState("");
   const [maxInstructors, setMaxInstructors] = useState("5");
+  const [address, setAddress] = useState("");
+  const [phone, setPhone] = useState("");
+  const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
+  const [logoPreview, setLogoPreview] = useState("");
+  const [removeLogo, setRemoveLogo] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const logoInputRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!open) return;
 
     setName(initial?.name ?? "");
     setMaxInstructors(initial ? String(initial.maxInstructors) : "5");
+    setAddress(initial?.address ?? "");
+    setPhone(initial?.phone ?? "");
+    setLogoDataUrl(null);
+    setLogoPreview(
+      initial?.hasLogo ? `${getCampusLogoUrl(initial.id)}?t=${Date.now()}` : ""
+    );
+    setRemoveLogo(false);
     setErrorMsg("");
     setIsSubmitting(false);
+    if (logoInputRef.current) {
+      logoInputRef.current.value = "";
+    }
     const timer = window.requestAnimationFrame(() => {
       nameInputRef.current?.focus();
     });
@@ -50,10 +75,50 @@ export function CampusFormModal({
 
   if (!open) return null;
 
+  function handleLogoChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (!file) return;
+    const allowedTypes = ["image/png", "image/jpeg", "image/webp", "image/gif"];
+    if (!allowedTypes.includes(file.type)) {
+      setErrorMsg("Logo must be PNG, JPEG, WEBP, or GIF.");
+      event.target.value = "";
+      return;
+    }
+    if (file.size > 2 * 1024 * 1024) {
+      setErrorMsg("Logo file must be 2 MB or smaller.");
+      event.target.value = "";
+      return;
+    }
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === "string") {
+        setLogoDataUrl(reader.result);
+        setLogoPreview(reader.result);
+        setRemoveLogo(false);
+        setErrorMsg("");
+      }
+    };
+    reader.onerror = () => {
+      setErrorMsg("Could not read the selected logo file.");
+    };
+    reader.readAsDataURL(file);
+  }
+
+  function handleRemoveLogo() {
+    setLogoDataUrl(null);
+    setLogoPreview("");
+    setRemoveLogo(true);
+    if (logoInputRef.current) {
+      logoInputRef.current.value = "";
+    }
+  }
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = name.trim();
     const parsedMax = Number.parseInt(maxInstructors, 10);
+    const trimmedAddress = address.trim();
+    const trimmedPhone = phone.trim();
 
     if (!trimmedName) {
       setErrorMsg("Please enter the campus name.");
@@ -68,18 +133,32 @@ export function CampusFormModal({
       setErrorMsg("Maximum instructors must be between 1 and 100.");
       return;
     }
-
     if (initial && parsedMax < initial.instructorCount) {
       setErrorMsg(
         `Maximum instructors cannot be lower than the current instructor count (${initial.instructorCount}).`
       );
       return;
     }
+    if (trimmedAddress.length > 255) {
+      setErrorMsg("Address must be 255 characters or fewer.");
+      return;
+    }
+    if (trimmedPhone.length > 32) {
+      setErrorMsg("Phone number must be 32 characters or fewer.");
+      return;
+    }
 
     setErrorMsg("");
     setIsSubmitting(true);
     try {
-      const result = await onSubmit(trimmedName, parsedMax);
+      const result = await onSubmit({
+        name: trimmedName,
+        maxInstructors: parsedMax,
+        address: trimmedAddress,
+        phone: trimmedPhone,
+        logoDataUrl,
+        removeLogo,
+      });
       if (result) {
         setErrorMsg(result);
       }
@@ -186,6 +265,71 @@ export function CampusFormModal({
             <p className="field-helper">
               Admin cannot add more instructor accounts than this limit for the campus.
             </p>
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="campus-address" className="field-label">
+              Address
+            </label>
+            <input
+              id="campus-address"
+              type="text"
+              className="field-input"
+              placeholder="Enter campus address"
+              maxLength={255}
+              value={address}
+              onChange={(event) => setAddress(event.target.value)}
+            />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="campus-phone" className="field-label">
+              Phone Number
+            </label>
+            <input
+              id="campus-phone"
+              type="tel"
+              className="field-input"
+              placeholder="Enter campus phone number"
+              maxLength={32}
+              value={phone}
+              onChange={(event) => setPhone(event.target.value)}
+            />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="campus-logo" className="field-label">
+              Campus Logo
+            </label>
+            <div className="campus-logo-field">
+              {logoPreview && (
+                <img
+                  src={logoPreview}
+                  alt="Campus logo preview"
+                  width={64}
+                  height={64}
+                  className="campus-logo-preview"
+                />
+              )}
+              <input
+                ref={logoInputRef}
+                id="campus-logo"
+                type="file"
+                className="field-input"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleLogoChange}
+              />
+              {(logoPreview || (initial?.hasLogo && !removeLogo)) && (
+                <button
+                  type="button"
+                  className="dash-btn-ghost"
+                  onClick={handleRemoveLogo}
+                >
+                  Remove logo
+                </button>
+              )}
+            </div>
+            <p className="field-helper">PNG, JPEG, WEBP, or GIF, maximum 2 MB.</p>
           </div>
 
           {errorMsg && (

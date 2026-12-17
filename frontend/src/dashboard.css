@@ -3651,3 +3651,38 @@
 .campus-instructors-footer {
   margin-top: 16px;
 }
+
+.campus-card-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.campus-logo-thumb {
+  width: 56px;
+  height: 56px;
+  object-fit: contain;
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-card);
+  background-color: var(--bg-secondary);
+}
+
+.campus-logo-field {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+}
+
+.campus-logo-preview {
+  width: 64px;
+  height: 64px;
+  object-fit: contain;
+  flex-shrink: 0;
+  padding: 4px;
+  border-radius: var(--radius-control);
+  border: 1px solid var(--border-card);
+  background-color: var(--bg-secondary);
+}
