@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { CampusesPanel } from "../components/CampusesPanel";
+import { CampusProfileCard } from "../components/CampusProfileCard";
 import { CreateTokenModal } from "../components/CreateTokenModal";
 import { EditTokenIpModal } from "../components/EditTokenIpModal";
 import { ExerciseConfigPanel } from "../components/ExerciseConfigPanel";
@@ -22,12 +23,14 @@ import {
 import {
   createTokenApi,
   fetchActivitiesApi,
+  fetchMyCampusApi,
   fetchScenariosApi,
   fetchTokensApi,
   resetTokensApi,
   toggleScenarioApi,
   toggleTokenApi,
   updateTokenIpApi,
+  type CampusRecord,
   type ScenarioPreset,
 } from "../services/api";
 
@@ -215,6 +218,7 @@ function getTabOrder(id: NavTabId): number {
 /** Instructor management dashboard modeled after the Fintrixity dark-orange bento UI. */
 export function InstructorDashboardPage({ session, onLogout }: InstructorDashboardPageProps) {
   const isAdmin = session.role === "admin";
+  const isInstructor = session.role === "instructor";
 
   const [activeTab, setActiveTab] = useState<NavTabId>("home");
   const [transitionDir, setTransitionDir] = useState<"forward" | "backward">("forward");
@@ -232,7 +236,10 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   const [createTokenOpen, setCreateTokenOpen] = useState(false);
   const [editingToken, setEditingToken] = useState<StudentTokenRecord | null>(null);
 
-  const isInstructor = session.role === "instructor";
+  const [myCampus, setMyCampus] = useState<CampusRecord | null>(null);
+  const [myCampusLoading, setMyCampusLoading] = useState(isInstructor);
+  const [myCampusError, setMyCampusError] = useState("");
+
   const ownedTokenCount = isInstructor
     ? tokens.filter((token) => token.createdBy === session.identifier).length
     : 0;
@@ -300,6 +307,50 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     setHistoryIndex(nextIndex);
     setActiveTab(tabHistory[nextIndex]);
   }
+
+  async function refreshMyCampus() {
+    if (!isInstructor) return;
+    setMyCampusLoading(true);
+    setMyCampusError("");
+    try {
+      const campus = await fetchMyCampusApi();
+      setMyCampus(campus);
+    } catch (err) {
+      setMyCampusError(
+        err instanceof Error ? err.message : "Unable to load campus profile."
+      );
+    } finally {
+      setMyCampusLoading(false);
+    }
+  }
+
+  useEffect(() => {
+    if (!isInstructor) return;
+    let cancelled = false;
+    setMyCampusLoading(true);
+    setMyCampusError("");
+    fetchMyCampusApi()
+      .then((campus) => {
+        if (!cancelled) {
+          setMyCampus(campus);
+        }
+      })
+      .catch((err) => {
+        if (!cancelled) {
+          setMyCampusError(
+            err instanceof Error ? err.message : "Unable to load campus profile."
+          );
+        }
+      })
+      .finally(() => {
+        if (!cancelled) {
+          setMyCampusLoading(false);
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [isInstructor]);
 
   async function handleResetData() {
     setPeriod("month");
@@ -916,7 +967,20 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
           >
             {activeTab === "home" && (
               <div className="dash-home-wrap">
-                <SimulatorHomeCard headingId="instructor-home-heading" />
+                {isInstructor && (
+                  <CampusProfileCard
+                    campus={myCampus}
+                    isLoading={myCampusLoading}
+                    errorMsg={myCampusError}
+                    onRetry={() => {
+                      void refreshMyCampus();
+                    }}
+                  />
+                )}
+                <SimulatorHomeCard
+                  headingId="instructor-home-heading"
+                  headingLevel={isInstructor ? 2 : 1}
+                />
               </div>
             )}
 

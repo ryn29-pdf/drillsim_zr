@@ -8,12 +8,15 @@ const SUPPORT_CREDITS = [
 
 interface SimulatorHomeCardProps {
   headingId?: string;
+  headingLevel?: 1 | 2;
 }
 
 /** Shared DrillSim-ZR v.1.0 welcome and credits card used in both Student Home and Instructor Home. */
 export function SimulatorHomeCard({
   headingId = "simulator-home-heading",
+  headingLevel = 1,
 }: SimulatorHomeCardProps) {
+  const HeadingTag = headingLevel === 2 ? "h2" : "h1";
   return (
     <section className="sim-welcome-card" aria-labelledby={headingId}>
       <div className="sim-version-badge">DrillSim-ZR v.1.0</div>
@@ -23,9 +26,9 @@ export function SimulatorHomeCard({
         <p className="sim-creator-sub">100% Karya Anak Indonesia</p>
       </div>
 
-      <h1 id={headingId} className="sim-welcome-heading">
+      <HeadingTag id={headingId} className="sim-welcome-heading">
         Hi Engineer, Do you ready ?
-      </h1>
+      </HeadingTag>
       <p className="sim-welcome-subtitle">
         Web Based Drilling, Well Control &amp; Workover Simulator
       </p>

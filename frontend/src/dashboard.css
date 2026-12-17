@@ -2513,8 +2513,95 @@
   max-width: 760px;
   margin: 12px auto 0;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 18px;
+}
+
+.campus-profile-card {
+  width: 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 18px;
+  padding: 20px 22px;
+  background-color: var(--bg-modal);
+  background-image: linear-gradient(135deg, rgba(200, 67, 8, 0.2), rgba(22, 22, 22, 0) 46%);
+  border: 1px solid rgba(244, 99, 30, 0.32);
+  border-radius: var(--radius-panel);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.06),
+    0 12px 28px rgba(0, 0, 0, 0.38);
+  animation: dashCardIn 360ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.campus-profile-logo-box {
+  width: 84px;
+  height: 84px;
+  flex-shrink: 0;
+  display: flex;
   align-items: center;
   justify-content: center;
+  padding: 6px;
+  border-radius: 16px;
+  background-color: var(--bg-input);
+  border: 1px solid var(--border-card);
+  color: var(--student-text);
+}
+
+.campus-profile-logo {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  border-radius: 10px;
+}
+
+.campus-profile-info {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.campus-profile-kicker {
+  margin: 0;
+  font-size: 0.75rem;
+  font-weight: 600;
+  color: var(--student-text);
+}
+
+.campus-profile-name {
+  margin: 0;
+  font-size: clamp(1.25rem, 1.1rem + 0.6vw, 1.6rem);
+  font-weight: 700;
+  color: var(--text-primary);
+  line-height: 1.2;
+  letter-spacing: -0.015em;
+}
+
+.campus-profile-contact {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  margin-top: 4px;
+}
+
+.campus-profile-line {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.875rem;
+  color: var(--text-body);
+  line-height: 1.45;
+}
+
+.campus-profile-line svg {
+  flex-shrink: 0;
+  margin-top: 2px;
+  color: var(--text-muted);
 }
 
 
