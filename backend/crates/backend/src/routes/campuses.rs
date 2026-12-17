@@ -1,10 +1,13 @@
 use axum::{
     extract::{Path, State},
-    http::{HeaderMap, StatusCode},
+    http::{header, HeaderMap, HeaderValue, StatusCode},
+    response::{IntoResponse, Response},
     Json,
 };
+use base64::{engine::general_purpose::STANDARD, Engine as _};
 use chrono::{DateTime, Utc};
 use serde::{Deserialize, Serialize};
+use sqlx::MySqlPool;
 use uuid::Uuid;
 
 use crate::{
@@ -13,6 +16,8 @@ use crate::{
     state::AppState,
 };
 
+const MAX_LOGO_BYTES: usize = 2 * 1024 * 1024;
+
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CampusDto {
@@ -20,6 +25,9 @@ pub struct CampusDto {
     pub name: String,
     pub max_instructors: i32,
     pub instructor_count: i32,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+    pub has_logo: bool,
 }
 
 #[derive(Debug, Serialize)]
@@ -37,6 +45,8 @@ pub struct InstructorDto {
 pub struct CreateCampusRequest {
     pub name: String,
     pub max_instructors: i32,
+    pub address: Option<String>,
+    pub phone: Option<String>,
 }
 
 #[derive(Debug, Deserialize)]
@@ -44,6 +54,14 @@ pub struct CreateCampusRequest {
 pub struct UpdateCampusRequest {
     pub name: Option<String>,
     pub max_instructors: Option<i32>,
+    pub address: Option<String>,
+    pub phone: Option<String>,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UploadLogoRequest {
+    pub logo_data_url: String,
 }
 
 #[derive(Debug, Deserialize)]
@@ -101,6 +119,44 @@ fn validate_max_instructors(value: i32) -> Result<(), (StatusCode, Json<ApiError
     Ok(())
 }
 
+fn normalize_address(
+    value: Option<String>,
+) -> Result<Option<String>, (StatusCode, Json<ApiError>)> {
+    let Some(raw) = value else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.chars().count() > 255 {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Address must be 255 characters or fewer.",
+        ));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
+fn normalize_phone(
+    value: Option<String>,
+) -> Result<Option<String>, (StatusCode, Json<ApiError>)> {
+    let Some(raw) = value else {
+        return Ok(None);
+    };
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        return Ok(None);
+    }
+    if trimmed.chars().count() > 32 {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Phone number must be 32 characters or fewer.",
+        ));
+    }
+    Ok(Some(trimmed.to_string()))
+}
+
 fn validate_username(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)> {
     let username = raw.trim().to_string();
     let valid = (3..=64).contains(&username.len())
@@ -133,14 +189,94 @@ fn validate_password(password: &str) -> Result<(), (StatusCode, Json<ApiError>)>
     Ok(())
 }
 
+fn parse_logo_data_url(raw: &str) -> Result<(String, Vec<u8>), (StatusCode, Json<ApiError>)> {
+    let trimmed = raw.trim();
+    let (meta, payload) = trimmed
+        .split_once(',')
+        .ok_or_else(|| json_error(StatusCode::BAD_REQUEST, "Logo must be a base64 data URL."))?;
+    let meta = meta
+        .strip_prefix("data:")
+        .ok_or_else(|| json_error(StatusCode::BAD_REQUEST, "Logo must be a base64 data URL."))?;
+    let mut parts = meta.split(';');
+    let mime = parts.next().unwrap_or("").trim().to_ascii_lowercase();
+    if parts.next() != Some("base64") {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Logo must be a base64 data URL.",
+        ));
+    }
+    let normalized_mime = match mime.as_str() {
+        "image/png" => "image/png",
+        "image/jpeg" | "image/jpg" => "image/jpeg",
+        "image/webp" => "image/webp",
+        "image/gif" => "image/gif",
+        _ => {
+            return Err(json_error(
+                StatusCode::BAD_REQUEST,
+                "Logo must be PNG, JPEG, WEBP, or GIF.",
+            ));
+        }
+    };
+    let bytes = STANDARD
+        .decode(payload.trim())
+        .map_err(|_| json_error(StatusCode::BAD_REQUEST, "Logo data is not valid base64."))?;
+    if bytes.is_empty() {
+        return Err(json_error(StatusCode::BAD_REQUEST, "Logo file is empty."));
+    }
+    if bytes.len() > MAX_LOGO_BYTES {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Logo file must be 2 MB or smaller.",
+        ));
+    }
+    Ok((normalized_mime.to_string(), bytes))
+}
+
+async fn fetch_campus(pool: &MySqlPool, id: &str) -> Result<Option<CampusDto>, sqlx::Error> {
+    let row: Option<(
+        String,
+        String,
+        i32,
+        i64,
+        Option<String>,
+        Option<String>,
+        i64,
+    )> = sqlx::query_as(
+        "SELECT c.id, c.name, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor'), c.address, c.phone, (c.logo_data IS NOT NULL) FROM campuses c WHERE c.id = ?",
+    )
+    .bind(id)
+    .fetch_optional(pool)
+    .await?;
+
+    Ok(row.map(
+        |(id, name, max_instructors, count, address, phone, has_logo)| CampusDto {
+            id,
+            name,
+            max_instructors,
+            instructor_count: count as i32,
+            address,
+            phone,
+            has_logo: has_logo != 0,
+        },
+    ))
+}
+
 pub async fn list_campuses(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<CampusDto>>, (StatusCode, Json<ApiError>)> {
     require_admin(&state, &headers).await?;
 
-    let rows: Vec<(String, String, i32, i64)> = sqlx::query_as(
-        "SELECT c.id, c.name, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor') FROM campuses c ORDER BY c.name ASC",
+    let rows: Vec<(
+        String,
+        String,
+        i32,
+        i64,
+        Option<String>,
+        Option<String>,
+        i64,
+    )> = sqlx::query_as(
+        "SELECT c.id, c.name, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor'), c.address, c.phone, (c.logo_data IS NOT NULL) FROM campuses c ORDER BY c.name ASC",
     )
     .fetch_all(&state.pool)
     .await
@@ -148,12 +284,17 @@ pub async fn list_campuses(
 
     let items = rows
         .into_iter()
-        .map(|(id, name, max_instructors, count)| CampusDto {
-            id,
-            name,
-            max_instructors,
-            instructor_count: count as i32,
-        })
+        .map(
+            |(id, name, max_instructors, count, address, phone, has_logo)| CampusDto {
+                id,
+                name,
+                max_instructors,
+                instructor_count: count as i32,
+                address,
+                phone,
+                has_logo: has_logo != 0,
+            },
+        )
         .collect();
 
     Ok(Json(items))
@@ -168,10 +309,18 @@ pub async fn create_campus(
 
     let name = validate_campus_name(&payload.name)?;
     validate_max_instructors(payload.max_instructors)?;
+    let address = normalize_address(payload.address)?;
+    let phone = normalize_phone(payload.phone)?;
+
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     let existing: Option<(String,)> = sqlx::query_as("SELECT id FROM campuses WHERE name = ?")
         .bind(&name)
-        .fetch_optional(&state.pool)
+        .fetch_optional(&mut *tx)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
     if existing.is_some() {
@@ -181,12 +330,34 @@ pub async fn create_campus(
         ));
     }
 
-    let id = format!("cmp-{}", Uuid::new_v4().simple());
-    sqlx::query("INSERT INTO campuses (id, name, max_instructors) VALUES (?, ?, ?)")
-        .bind(&id)
-        .bind(&name)
-        .bind(payload.max_instructors)
-        .execute(&state.pool)
+    let existing_ids: Vec<(String,)> =
+        sqlx::query_as("SELECT id FROM campuses ORDER BY id FOR UPDATE")
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    let max_number = existing_ids
+        .iter()
+        .filter_map(|(id,)| {
+            id.strip_prefix("cmp-")
+                .and_then(|suffix| suffix.parse::<u32>().ok())
+        })
+        .max()
+        .unwrap_or(0);
+    let id = format!("cmp-{:02}", max_number + 1);
+
+    sqlx::query(
+        "INSERT INTO campuses (id, name, max_instructors, address, phone) VALUES (?, ?, ?, ?, ?)",
+    )
+    .bind(&id)
+    .bind(&name)
+    .bind(payload.max_instructors)
+    .bind(&address)
+    .bind(&phone)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    tx.commit()
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
@@ -197,6 +368,9 @@ pub async fn create_campus(
             name,
             max_instructors: payload.max_instructors,
             instructor_count: 0,
+            address,
+            phone,
+            has_logo: false,
         }),
     ))
 }
@@ -215,15 +389,15 @@ pub async fn update_campus(
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let existing: Option<(String, i32)> = sqlx::query_as(
-        "SELECT name, max_instructors FROM campuses WHERE id = ? FOR UPDATE",
+    let existing: Option<(String, i32, Option<String>, Option<String>)> = sqlx::query_as(
+        "SELECT name, max_instructors, address, phone FROM campuses WHERE id = ? FOR UPDATE",
     )
     .bind(&id)
     .fetch_optional(&mut *tx)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (current_name, current_max) = existing
+    let (current_name, current_max, current_address, current_phone) = existing
         .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Campus not found."))?;
 
     let next_name = match payload.name.as_deref() {
@@ -232,6 +406,14 @@ pub async fn update_campus(
     };
     let next_max = payload.max_instructors.unwrap_or(current_max);
     validate_max_instructors(next_max)?;
+    let next_address = match payload.address {
+        Some(value) => normalize_address(Some(value))?,
+        None => current_address,
+    };
+    let next_phone = match payload.phone {
+        Some(value) => normalize_phone(Some(value))?,
+        None => current_phone,
+    };
 
     let count: (i64,) = sqlx::query_as(
         "SELECT COUNT(*) FROM users WHERE campus_id = ? AND role_id = 'instructor'",
@@ -264,24 +446,28 @@ pub async fn update_campus(
         ));
     }
 
-    sqlx::query("UPDATE campuses SET name = ?, max_instructors = ? WHERE id = ?")
-        .bind(&next_name)
-        .bind(next_max)
-        .bind(&id)
-        .execute(&mut *tx)
-        .await
-        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    sqlx::query(
+        "UPDATE campuses SET name = ?, max_instructors = ?, address = ?, phone = ? WHERE id = ?",
+    )
+    .bind(&next_name)
+    .bind(next_max)
+    .bind(&next_address)
+    .bind(&next_phone)
+    .bind(&id)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     tx.commit()
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    Ok(Json(CampusDto {
-        id,
-        name: next_name,
-        max_instructors: next_max,
-        instructor_count: count.0 as i32,
-    }))
+    let campus = fetch_campus(&state.pool, &id)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Campus not found."))?;
+
+    Ok(Json(campus))
 }
 
 pub async fn delete_campus(
@@ -331,6 +517,94 @@ pub async fn delete_campus(
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     Ok(StatusCode::NO_CONTENT)
+}
+
+pub async fn upload_campus_logo(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+    Json(payload): Json<UploadLogoRequest>,
+) -> Result<Json<CampusDto>, (StatusCode, Json<ApiError>)> {
+    require_admin(&state, &headers).await?;
+
+    let (mime, bytes) = parse_logo_data_url(&payload.logo_data_url)?;
+
+    let existing: Option<(String,)> = sqlx::query_as("SELECT id FROM campuses WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    if existing.is_none() {
+        return Err(json_error(StatusCode::NOT_FOUND, "Campus not found."));
+    }
+
+    sqlx::query("UPDATE campuses SET logo_data = ?, logo_mime = ? WHERE id = ?")
+        .bind(&bytes)
+        .bind(&mime)
+        .bind(&id)
+        .execute(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let campus = fetch_campus(&state.pool, &id)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Campus not found."))?;
+    Ok(Json(campus))
+}
+
+pub async fn delete_campus_logo(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(id): Path<String>,
+) -> Result<Json<CampusDto>, (StatusCode, Json<ApiError>)> {
+    require_admin(&state, &headers).await?;
+
+    let existing: Option<(String,)> = sqlx::query_as("SELECT id FROM campuses WHERE id = ?")
+        .bind(&id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    if existing.is_none() {
+        return Err(json_error(StatusCode::NOT_FOUND, "Campus not found."));
+    }
+
+    sqlx::query("UPDATE campuses SET logo_data = NULL, logo_mime = NULL WHERE id = ?")
+        .bind(&id)
+        .execute(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let campus = fetch_campus(&state.pool, &id)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Campus not found."))?;
+    Ok(Json(campus))
+}
+
+pub async fn get_campus_logo(
+    State(state): State<AppState>,
+    Path(id): Path<String>,
+) -> Result<Response, (StatusCode, Json<ApiError>)> {
+    let row: Option<(Option<Vec<u8>>, Option<String>)> =
+        sqlx::query_as("SELECT logo_data, logo_mime FROM campuses WHERE id = ?")
+            .bind(&id)
+            .fetch_optional(&state.pool)
+            .await
+            .map_err(|err| {
+                json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}"))
+            })?;
+
+    let Some((Some(data), Some(mime))) = row else {
+        return Err(json_error(StatusCode::NOT_FOUND, "Campus logo not found."));
+    };
+
+    let mut headers = HeaderMap::new();
+    let content_type = HeaderValue::from_str(&mime)
+        .unwrap_or_else(|_| HeaderValue::from_static("application/octet-stream"));
+    headers.insert(header::CONTENT_TYPE, content_type);
+    headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
+    Ok((headers, data).into_response())
 }
 
 pub async fn list_campus_instructors(

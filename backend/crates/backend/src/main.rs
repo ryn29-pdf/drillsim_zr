@@ -91,6 +91,12 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch(campuses::update_campus).delete(campuses::delete_campus),
         )
         .route(
+            "/api/campuses/{id}/logo",
+            get(campuses::get_campus_logo)
+                .put(campuses::upload_campus_logo)
+                .delete(campuses::delete_campus_logo),
+        )
+        .route(
             "/api/campuses/{id}/instructors",
             get(campuses::list_campus_instructors).post(campuses::create_campus_instructor),
         )
