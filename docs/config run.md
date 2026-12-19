@@ -39,6 +39,6 @@ Hentikan dengan `Ctrl + C` di masing-masing jendela.
 ## Env Penting
 
 - `backend\.env`: `DATABASE_URL`, `BACKEND_ADDR=0.0.0.0:3000`
-- `frontend\.env`: `VITE_API_BASE_URL=http://192.168.1.53:3000`
+- `frontend\.env`: `VITE_API_BASE_URL=http://192.168.2.20:3000`
 
 Jika file `.env` hilang, salin dari `.env.example` di folder masing-masing lalu sesuaikan IP.
