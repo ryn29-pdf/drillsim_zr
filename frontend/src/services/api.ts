@@ -278,16 +278,6 @@ export function toggleCampusInstructorApi(
   );
 }
 
-export function unassignCampusInstructorApi(
-  campusId: string,
-  userId: string
-): Promise<CampusInstructorRecord> {
-  return requestJson<CampusInstructorRecord>(
-    `/api/campuses/${encodeURIComponent(campusId)}/instructors/${encodeURIComponent(userId)}/unassign`,
-    { method: "PATCH" }
-  );
-}
-
 export function updateCampusInstructorApi(
   campusId: string,
   userId: string,

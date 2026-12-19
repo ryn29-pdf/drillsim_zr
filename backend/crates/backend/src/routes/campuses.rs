@@ -992,40 +992,6 @@ pub async fn toggle_instructor(
     }))
 }
 
-pub async fn unassign_instructor(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-    Path((id, user_id)): Path<(String, String)>,
-) -> Result<Json<InstructorDto>, (StatusCode, Json<ApiError>)> {
-    require_admin(&state, &headers).await?;
-
-    let existing: Option<(String, String, String, bool, DateTime<Utc>)> = sqlx::query_as(
-        "SELECT id, username, display_name, active, created_at FROM users WHERE id = ? AND campus_id = ? AND role_id = 'instructor'",
-    )
-    .bind(&user_id)
-    .bind(&id)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-
-    let (id, username, display_name, active, created_at) = existing
-        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Instructor not found in this campus."))?;
-
-    sqlx::query("UPDATE users SET campus_id = NULL WHERE id = ?")
-        .bind(&id)
-        .execute(&state.pool)
-        .await
-        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-
-    Ok(Json(InstructorDto {
-        id,
-        username,
-        display_name,
-        active,
-        created_at: created_at.to_rfc3339(),
-    }))
-}
-
 pub async fn list_unassigned_instructors(
     State(state): State<AppState>,
     headers: HeaderMap,

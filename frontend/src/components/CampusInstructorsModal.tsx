@@ -10,7 +10,6 @@ import {
   fetchCampusInstructorsApi,
   fetchUnassignedInstructorsApi,
   toggleCampusInstructorApi,
-  unassignCampusInstructorApi,
   updateCampusInstructorApi,
   type CampusInstructorRecord,
   type CampusRecord,
@@ -121,22 +120,6 @@ export function CampusInstructorsModal({
       setInstructors((prev) => prev.map((item) => (item.id === updated.id ? updated : item)));
     } catch (err) {
       setActionError(err instanceof Error ? err.message : "Unable to update instructor status.");
-    } finally {
-      setBusyId(null);
-    }
-  }
-
-  async function handleUnassign(instructor: CampusInstructorRecord) {
-    if (!campus) return;
-    setActionError("");
-    setBusyId(instructor.id);
-    try {
-      await unassignCampusInstructorApi(campus.id, instructor.id);
-      setInstructors((prev) => prev.filter((item) => item.id !== instructor.id));
-      setUnassigned((prev) => [...prev, instructor].sort((a, b) => a.username.localeCompare(b.username)));
-      await onRefreshCampuses();
-    } catch (err) {
-      setActionError(err instanceof Error ? err.message : "Unable to unassign instructor.");
     } finally {
       setBusyId(null);
     }
@@ -292,8 +275,8 @@ export function CampusInstructorsModal({
 
         <div className="campus-instructors-toolbar">
           <p className="dash-panel-sub">
-            Instructor accounts in this campus. Unassigning removes the campus link and keeps the
-            account and its tokens intact.
+            Instructor accounts registered in this campus. Deleting an account keeps its tokens
+            but removes the instructor login.
           </p>
           <button
             type="button"
@@ -368,14 +351,6 @@ export function CampusInstructorsModal({
                     onClick={() => setEditTarget(instructor)}
                   >
                     Edit
-                  </button>
-                  <button
-                    type="button"
-                    className="dash-table-action"
-                    disabled={busyId === instructor.id}
-                    onClick={() => handleUnassign(instructor)}
-                  >
-                    Unassign
                   </button>
                   <button
                     type="button"

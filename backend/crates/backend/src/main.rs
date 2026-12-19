@@ -113,10 +113,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
             patch(campuses::toggle_instructor),
         )
         .route(
-            "/api/campuses/{id}/instructors/{user_id}/unassign",
-            patch(campuses::unassign_instructor),
-        )
-        .route(
             "/api/instructors/unassigned",
             get(campuses::list_unassigned_instructors),
         )
