@@ -552,7 +552,7 @@ pub async fn delete_campus(
     if count.0 > 0 {
         return Err(json_error(
             StatusCode::CONFLICT,
-            "Cannot delete a campus that still has instructors. Unassign its instructors first.",
+            "Cannot delete a campus that still has instructors. Delete its instructor accounts first.",
         ));
     }
 
@@ -1070,7 +1070,7 @@ pub async fn assign_instructor(
     if current_campus.is_some() {
         return Err(json_error(
             StatusCode::CONFLICT,
-            "This instructor is already assigned to another campus. Unassign them first.",
+            "This instructor is already assigned to another campus. Delete the account from its current campus first.",
         ));
     }
 
