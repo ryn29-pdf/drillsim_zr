@@ -1,21 +1,39 @@
 import { useEffect, useRef } from "react";
 import consoleSvgMarkup from "../../assets/surface-graphics/console-main.svg?raw";
-import type { SurfaceGraphicsCallbacks } from "./surfaceGraphicsConfig";
+import type {
+  StandpipeAndChokeManifoldsValveId,
+  StandpipeAndChokeManifoldsValveState,
+} from "../standpipe-and-choke-manifolds/standpipeAndChokeManifoldsConfig";
+import type {
+  SurfaceGraphicsCallbacks,
+  SurfaceGraphicsController,
+  SurfaceGraphicsRigMode,
+} from "./surfaceGraphicsConfig";
 import { mountSurfaceGraphicsConsole } from "./surfaceGraphicsEngine";
 import "./surface-graphics.css";
 
 interface SurfaceGraphicsConsoleProps {
+  rigMode?: SurfaceGraphicsRigMode;
+  manifoldValves?: Partial<
+    Record<StandpipeAndChokeManifoldsValveId, StandpipeAndChokeManifoldsValveState>
+  >;
   callbacks?: SurfaceGraphicsCallbacks;
 }
 
 /** Student Surface Graphics console mounted inside a 16:9 zero-scroll container. */
-export function SurfaceGraphicsConsole({ callbacks }: SurfaceGraphicsConsoleProps) {
+export function SurfaceGraphicsConsole({
+  rigMode = "tds",
+  manifoldValves,
+  callbacks,
+}: SurfaceGraphicsConsoleProps) {
   const frameRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLDivElement | null>(null);
   const mountRef = useRef<HTMLDivElement | null>(null);
   const overlayLayerRef = useRef<HTMLDivElement | null>(null);
-  const rigBadgeRef = useRef<HTMLButtonElement | null>(null);
+  const controllerRef = useRef<SurfaceGraphicsController | null>(null);
   const callbacksRef = useRef<SurfaceGraphicsCallbacks | undefined>(callbacks);
+  const initialRigModeRef = useRef<SurfaceGraphicsRigMode>(rigMode);
+  const initialValvesRef = useRef(manifoldValves);
   callbacksRef.current = callbacks;
 
   useEffect(() => {
@@ -43,7 +61,6 @@ export function SurfaceGraphicsConsole({ callbacks }: SurfaceGraphicsConsoleProp
         canvas,
         mount,
         overlayLayer,
-        rigBadge: rigBadgeRef.current,
       },
       "/assets/surface-graphics/derrick-bg.jpg",
       {
@@ -53,15 +70,32 @@ export function SurfaceGraphicsConsole({ callbacks }: SurfaceGraphicsConsoleProp
         onSlipsChange: (slipsIn) => callbacksRef.current?.onSlipsChange?.(slipsIn),
         onAutoDrillChange: (on) => callbacksRef.current?.onAutoDrillChange?.(on),
         onReset: () => callbacksRef.current?.onReset?.(),
-      }
+        onOpenManifolds: () => callbacksRef.current?.onOpenManifolds?.(),
+      },
+      initialRigModeRef.current
     );
+
+    controllerRef.current = controller;
+    if (initialValvesRef.current) {
+      controller.setManifoldValves(initialValvesRef.current);
+    }
 
     return () => {
       ro.disconnect();
+      controllerRef.current = null;
       controller.destroy();
       mount.innerHTML = "";
     };
   }, []);
+
+  useEffect(() => {
+    controllerRef.current?.setRigMode(rigMode);
+  }, [rigMode]);
+
+  useEffect(() => {
+    if (!manifoldValves) return;
+    controllerRef.current?.setManifoldValves(manifoldValves);
+  }, [manifoldValves]);
 
   return (
     <div className="surface-graphics-fit w-full h-full flex items-center justify-center">
@@ -73,14 +107,6 @@ export function SurfaceGraphicsConsole({ callbacks }: SurfaceGraphicsConsoleProp
         <div ref={canvasRef} className="surface-graphics-canvas">
           <div ref={mountRef} className="surface-graphics-mount" />
           <div ref={overlayLayerRef} className="surface-graphics-overlay-layer" />
-          <button
-            ref={rigBadgeRef}
-            type="button"
-            className="sg-rig-badge"
-            title="Toggle Rig Type (TDS / Kelly)"
-          >
-            Rig: TDS
-          </button>
         </div>
       </div>
     </div>

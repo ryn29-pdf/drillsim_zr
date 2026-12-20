@@ -1,4 +1,11 @@
+import type {
+  StandpipeAndChokeManifoldsValveId,
+  StandpipeAndChokeManifoldsValveState,
+} from "../standpipe-and-choke-manifolds/standpipeAndChokeManifoldsConfig";
 import {
+  MANIFOLD_MINI_VALVE_MAP,
+  MINI_VALVE_CLOSED_COLOR,
+  MINI_VALVE_OPEN_COLOR,
   PIT_DEVIATION_ALARM_CONFIG,
   PRESSABLE_REMAINING_BUTTON_IDS,
   RETURN_FLOW_ALARM_CONFIG,
@@ -21,7 +28,6 @@ interface SurfaceGraphicsMountRefs {
   canvas: HTMLElement;
   mount: HTMLElement;
   overlayLayer: HTMLElement;
-  rigBadge: HTMLButtonElement | null;
 }
 
 interface LampHandle {
@@ -91,9 +97,10 @@ function makeTicksSvg(count: number): string {
 export function mountSurfaceGraphicsConsole(
   refs: SurfaceGraphicsMountRefs,
   derrickBgUrl: string,
-  callbacks?: SurfaceGraphicsCallbacks
+  callbacks?: SurfaceGraphicsCallbacks,
+  initialRigMode: SurfaceGraphicsRigMode = "tds"
 ): SurfaceGraphicsController {
-  const { canvas, mount, overlayLayer, rigBadge } = refs;
+  const { canvas, mount, overlayLayer } = refs;
   const cleanups: Array<() => void> = [];
   const activeReleases: Array<() => void> = [];
 
@@ -517,13 +524,15 @@ export function mountSurfaceGraphicsConsole(
     el.classList.add("interactive-btn");
     const lv = qIn(el, "switch_lever_off");
     const lvSvg = lv instanceof SVGElement ? lv : null;
+    let inhibited = true;
+    el.dataset.mode = "inhibit";
     if (lvSvg) {
       lvSvg.style.transformBox = "view-box";
       lvSvg.style.transformOrigin = `${px}px ${py}px`;
+      lvSvg.style.transform = "scaleY(-1)";
+      void lvSvg.getBoundingClientRect();
       lvSvg.style.transition = "transform 160ms cubic-bezier(.22,1,.36,1)";
     }
-    let inhibited = false;
-    el.dataset.mode = "alarm";
     on(el, "click", (e) => {
       e.stopPropagation();
       inhibited = !inhibited;
@@ -574,19 +583,26 @@ export function mountSurfaceGraphicsConsole(
     };
     alarmBorderResets.push({ ov, reset: () => setBorder(false) });
 
+    let sel: "low" | "high" = "low";
+    let ld = cfg.zeroL;
+    let hd = cfg.zeroH;
+    let sw: SwitchHandle | null = null;
+    const EPS = 0.5;
+
     [nb, nr].forEach((n) => {
       if (n instanceof SVGElement) {
         n.style.transformBox = "view-box";
         n.style.transformOrigin = `${cfg.pivotX}px ${cfg.pivotY}px`;
+      }
+    });
+    if (nb instanceof SVGElement) nb.style.transform = `rotate(${ld}deg)`;
+    if (nr instanceof SVGElement) nr.style.transform = `rotate(${hd}deg)`;
+    void dial.getBoundingClientRect();
+    [nb, nr].forEach((n) => {
+      if (n instanceof SVGElement) {
         n.style.transition = "transform 220ms cubic-bezier(.22,1,.36,1)";
       }
     });
-
-    let sel: "low" | "high" = "low";
-    let ld = 0;
-    let hd = 0;
-    let sw: SwitchHandle | null = null;
-    const EPS = 0.5;
 
     const evalAlarm = () => {
       if (!lamp) return;
@@ -871,18 +887,17 @@ export function mountSurfaceGraphicsConsole(
     onChange: (st) => callbacks?.onPumpSpmChange?.(2, st.on ? st.step * 12 : 0),
   });
 
-  // 7. Press feedback on remaining buttons + all HTML overlay buttons + rig badge
+  // 7. Press feedback on remaining buttons + all HTML overlay buttons
   PRESSABLE_REMAINING_BUTTON_IDS.forEach((id) => attachSvgBevelPress(byId(mount, id)));
   overlayLayer.querySelectorAll<HTMLElement>(".sg-btn").forEach(attachHtmlPress);
-  attachHtmlPress(rigBadge);
 
-  // 8. Rig Type Toggle (TDS <-> Kelly)
+  // 8. Rig Type Mode (driven solely by Instructor Rig Selection)
   const tdsG = byId(mount, "module_hoisting_tds");
   const kellyW = byId(mount, "module_hoisting_kelly_wrap");
   const bConn = byId(mount, "btn_connect_tds");
-  let rig: SurfaceGraphicsRigMode = "tds";
+  let rig: SurfaceGraphicsRigMode = initialRigMode;
 
-  const setRig = (next: SurfaceGraphicsRigMode) => {
+  const setRigMode = (next: SurfaceGraphicsRigMode) => {
     rig = next;
     if (tdsG instanceof SVGElement) tdsG.style.display = rig === "tds" ? "" : "none";
     if (kellyW instanceof SVGElement) kellyW.style.display = rig === "kelly" ? "" : "none";
@@ -893,23 +908,60 @@ export function mountSurfaceGraphicsConsole(
           rig === "tds" ? "Connect / Disconnect TDS" : "Connect / Disconnect Kelly";
       }
     }
-    if (rigBadge) rigBadge.textContent = rig === "tds" ? "Rig: TDS" : "Rig: Kelly";
     callbacks?.onRigModeChange?.(rig);
   };
+  setRigMode(initialRigMode);
 
-  const dp = byId(mount, "panel_derrick_view");
-  if (dp) {
-    on(dp, "dblclick", (e) => {
+  // 8b. Miniature Manifold Cards: live valve state sync + navigate to Standpipe & Choke Manifolds
+  const setManifoldValves = (
+    valves: Partial<Record<StandpipeAndChokeManifoldsValveId, StandpipeAndChokeManifoldsValveState>>
+  ) => {
+    (Object.keys(MANIFOLD_MINI_VALVE_MAP) as StandpipeAndChokeManifoldsValveId[]).forEach(
+      (valveId) => {
+        const state = valves[valveId];
+        if (!state) return;
+        const miniId = MANIFOLD_MINI_VALVE_MAP[valveId];
+        const g = byId(mount, miniId);
+        if (!(g instanceof SVGElement)) return;
+        const color = state === "open" ? MINI_VALVE_OPEN_COLOR : MINI_VALVE_CLOSED_COLOR;
+        g.dataset.state = state;
+
+        g.querySelectorAll<SVGElement>(
+          'g[id^="wheel_spokes"]:not([id^="wheel_spokes_outline"]) path'
+        ).forEach((p) => {
+          p.setAttribute("stroke", color);
+        });
+        g.querySelectorAll<SVGElement>('g[id^="wheel_ring"] path').forEach((p) => {
+          p.setAttribute("stroke", color);
+        });
+        const hubPath = g.querySelector<SVGElement>('g[id^="wheel_hub"] path');
+        if (hubPath) {
+          hubPath.setAttribute("fill", color);
+        }
+      }
+    );
+  };
+
+  ["card_choke_manifold", "card_standpipe_manifold"].forEach((cardId) => {
+    const card = byId(mount, cardId);
+    if (!(card instanceof SVGElement)) return;
+    card.classList.add("interactive-btn");
+    card.setAttribute("role", "button");
+    card.setAttribute("tabindex", "0");
+    card.setAttribute("aria-label", "Open Standpipe and Choke Manifolds");
+    on(card, "click", (e) => {
       e.stopPropagation();
-      setRig(rig === "tds" ? "kelly" : "tds");
+      callbacks?.onOpenManifolds?.();
     });
-  }
-  if (rigBadge) {
-    on(rigBadge, "click", (e) => {
-      e.stopPropagation();
-      setRig(rig === "tds" ? "kelly" : "tds");
+    on(card, "keydown", (e) => {
+      const ke = e as KeyboardEvent;
+      if (ke.key === "Enter" || ke.key === " ") {
+        ke.preventDefault();
+        ke.stopPropagation();
+        callbacks?.onOpenManifolds?.();
+      }
     });
-  }
+  });
 
   // 9. Teal Stripchart Channel Selector (464x576)
   let slot = 0;
@@ -1112,6 +1164,8 @@ export function mountSurfaceGraphicsConsole(
   }
 
   return {
+    setRigMode,
+    setManifoldValves,
     destroy: () => {
       activeReleases.forEach((fn) => fn());
       cleanups.forEach((fn) => fn());
