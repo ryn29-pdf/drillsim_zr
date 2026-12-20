@@ -4,6 +4,7 @@ import { RemoteChokeConsole } from "../components/remote-choke/RemoteChokeConsol
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
 import { StandpipeAndChokeManifoldsConsole } from "../components/standpipe-and-choke-manifolds/StandpipeAndChokeManifoldsConsole";
 import { SurfaceBopControlConsole } from "../components/surface-bop-control/SurfaceBopControlConsole";
+import { SurfaceGraphicsConsole } from "../components/surface-graphics/SurfaceGraphicsConsole";
 import { useSimSession } from "../services/simSocket";
 
 type StudentModuleId =
@@ -105,8 +106,6 @@ export function StudentSimulatorPage({
 }: StudentSimulatorPageProps) {
   const [activeModule, setActiveModule] = useState<StudentModuleId>("dashboard");
   const [transitionDir, setTransitionDir] = useState<"forward" | "backward">("forward");
-  const [hookSpeedDraft, setHookSpeedDraft] = useState(0);
-  const [rotaryRpmDraft, setRotaryRpmDraft] = useState(0);
 
   const { telemetry, status, error, sendCommand, reconnect } = useSimSession(sessionId);
 
@@ -119,6 +118,7 @@ export function StudentSimulatorPage({
   const currentModule =
     STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
   const isConsoleModule =
+    activeModule === "surface-graphics" ||
     activeModule === "remote-choke" ||
     activeModule === "surface-bop-control" ||
     activeModule === "standpipe-and-choke-manifolds" ||
@@ -222,6 +222,8 @@ export function StudentSimulatorPage({
         >
           {activeModule === "dashboard" ? (
             <SimulatorHomeCard headingId="student-page-heading" />
+          ) : activeModule === "surface-graphics" ? (
+            <SurfaceGraphicsConsole />
           ) : activeModule === "remote-choke" ? (
             <RemoteChokeConsole />
           ) : activeModule === "surface-bop-control" ? (
@@ -247,75 +249,6 @@ export function StudentSimulatorPage({
                 </div>
               ) : (
                 <>
-                  {activeModule === "surface-graphics" && (
-                    <div className="sim-console-body">
-                      <div className="sim-metrics-grid">
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Bit Depth</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.bit_depth_ft, 1)} ft</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Block Position</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.block_position_ft, 1)} ft</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Hook Load / WOB</span>
-                          <strong className="sim-metric-val">
-                            {fmt(telemetry.hook_load_klbs, 1)} / {fmt(telemetry.wob_klbs, 1)} klbs
-                          </strong>
-                        </div>
-                      </div>
-
-                      <div className="sim-controls-stack">
-                        <div className="sim-slider-row">
-                          <label htmlFor="surface-graphics-speed" className="sim-slider-label">
-                            Drawworks Hook Speed ({hookSpeedDraft} ft/min)
-                          </label>
-                          <input
-                            id="surface-graphics-speed"
-                            type="range"
-                            min={-60}
-                            max={60}
-                            step={5}
-                            value={hookSpeedDraft}
-                            className="sim-range"
-                            onChange={(e) => {
-                              const speed = Number(e.target.value);
-                              setHookSpeedDraft(speed);
-                              sendCommand({
-                                type: "set_surface_graphics",
-                                payload: { hook_speed_ft_min: speed, rotary_rpm: rotaryRpmDraft },
-                              });
-                            }}
-                          />
-                        </div>
-
-                        <div className="sim-slider-row">
-                          <label htmlFor="surface-graphics-rpm" className="sim-slider-label">
-                            Top Drive Rotary ({fmt(telemetry.rotary_rpm, 0)} RPM)
-                          </label>
-                          <input
-                            id="surface-graphics-rpm"
-                            type="range"
-                            min={0}
-                            max={180}
-                            step={10}
-                            value={rotaryRpmDraft}
-                            className="sim-range"
-                            onChange={(e) => {
-                              const rpm = Number(e.target.value);
-                              setRotaryRpmDraft(rpm);
-                              sendCommand({
-                                type: "set_surface_graphics",
-                                payload: { hook_speed_ft_min: hookSpeedDraft, rotary_rpm: rpm },
-                              });
-                            }}
-                          />
-                        </div>
-                      </div>
-                    </div>
-                  )}
-
                   {activeModule === "accumulator" && (
                     <div className="sim-console-body">
                       <div className="sim-metrics-grid">
@@ -407,8 +340,6 @@ export function StudentSimulatorPage({
                           id="sim-reset-btn"
                           className="dash-btn-secondary"
                           onClick={() => {
-                            setHookSpeedDraft(0);
-                            setRotaryRpmDraft(0);
                             sendCommand({ type: "reset" });
                           }}
                         >
