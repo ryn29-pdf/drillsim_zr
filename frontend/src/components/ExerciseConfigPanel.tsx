@@ -42,7 +42,7 @@ export interface ExerciseConfigData extends RigSelectionFields {
   accumulatorPsi: string;
 }
 
-const EXERCISE_CONFIG_STORAGE_KEY = "drillsim_zr_exercise_config_v2";
+export const EXERCISE_CONFIG_STORAGE_KEY = "drillsim_zr_exercise_config_v2";
 
 const DEFAULT_RIG_SELECTION: RigSelectionFields = {
   rigType: "",
@@ -149,7 +149,9 @@ function normalizeUnit(val: unknown): LineUnitOption {
 
 function loadExerciseConfig(): ExerciseConfigData {
   try {
-    const raw = window.sessionStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY);
+    const raw =
+      window.sessionStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY) ??
+      window.localStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY);
     if (!raw) return DEFAULT_EXERCISE_CONFIG;
     const parsed = JSON.parse(raw) as Partial<ExerciseConfigData>;
     return {
@@ -165,10 +167,16 @@ function loadExerciseConfig(): ExerciseConfigData {
 }
 
 function saveExerciseConfig(config: ExerciseConfigData): void {
+  const serialized = JSON.stringify(config);
   try {
-    window.sessionStorage.setItem(EXERCISE_CONFIG_STORAGE_KEY, JSON.stringify(config));
+    window.sessionStorage.setItem(EXERCISE_CONFIG_STORAGE_KEY, serialized);
   } catch {
-    // Ignore storage write failures
+    // Ignore sessionStorage write failures
+  }
+  try {
+    window.localStorage.setItem(EXERCISE_CONFIG_STORAGE_KEY, serialized);
+  } catch {
+    // Ignore localStorage write failures
   }
 }
 

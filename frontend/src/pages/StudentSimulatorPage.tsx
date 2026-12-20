@@ -1,10 +1,18 @@
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
+import { EXERCISE_CONFIG_STORAGE_KEY } from "../components/ExerciseConfigPanel";
 import { MudPumpTankLineUpConsole } from "../components/mud-pump-tank-line-up/MudPumpTankLineUpConsole";
 import { RemoteChokeConsole } from "../components/remote-choke/RemoteChokeConsole";
 import { SimulatorHomeCard } from "../components/SimulatorHomeCard";
+import {
+  VALVE_SPECS as STANDPIPE_VALVE_SPECS,
+  type StandpipeAndChokeManifoldsValveId,
+  type StandpipeAndChokeManifoldsValveState,
+} from "../components/standpipe-and-choke-manifolds/standpipeAndChokeManifoldsConfig";
 import { StandpipeAndChokeManifoldsConsole } from "../components/standpipe-and-choke-manifolds/StandpipeAndChokeManifoldsConsole";
 import { SurfaceBopControlConsole } from "../components/surface-bop-control/SurfaceBopControlConsole";
+import type { SurfaceGraphicsRigMode } from "../components/surface-graphics/surfaceGraphicsConfig";
 import { SurfaceGraphicsConsole } from "../components/surface-graphics/SurfaceGraphicsConsole";
+import { fetchExerciseConfigApi } from "../services/api";
 import { useSimSession } from "../services/simSocket";
 
 type StudentModuleId =
@@ -84,6 +92,39 @@ function getModuleOrder(id: StudentModuleId): number {
   return STUDENT_MODULES.findIndex((item) => item.id === id);
 }
 
+function resolveRigMode(kelly?: string): SurfaceGraphicsRigMode {
+  return typeof kelly === "string" && kelly.toLowerCase().includes("kelly")
+    ? "kelly"
+    : "tds";
+}
+
+function readStoredRigMode(): SurfaceGraphicsRigMode {
+  try {
+    const raw =
+      window.sessionStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY) ??
+      window.localStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY);
+    if (!raw) return "tds";
+    const parsed = JSON.parse(raw) as { kelly?: string };
+    return resolveRigMode(parsed.kelly);
+  } catch {
+    return "tds";
+  }
+}
+
+function createInitialManifoldValves(): Record<
+  StandpipeAndChokeManifoldsValveId,
+  StandpipeAndChokeManifoldsValveState
+> {
+  const initial = {} as Record<
+    StandpipeAndChokeManifoldsValveId,
+    StandpipeAndChokeManifoldsValveState
+  >;
+  for (const spec of STANDPIPE_VALVE_SPECS) {
+    initial[spec.id] = spec.initial;
+  }
+  return initial;
+}
+
 function fmt(value: number, digits = 1): string {
   return value.toLocaleString("en-US", {
     minimumFractionDigits: digits,
@@ -106,17 +147,50 @@ export function StudentSimulatorPage({
 }: StudentSimulatorPageProps) {
   const [activeModule, setActiveModule] = useState<StudentModuleId>("dashboard");
   const [transitionDir, setTransitionDir] = useState<"forward" | "backward">("forward");
+  const [rigMode, setRigMode] = useState<SurfaceGraphicsRigMode>(() => readStoredRigMode());
+  const [manifoldValves, setManifoldValves] = useState<
+    Record<StandpipeAndChokeManifoldsValveId, StandpipeAndChokeManifoldsValveState>
+  >(() => createInitialManifoldValves());
 
   const { telemetry, status, error, sendCommand, reconnect } = useSimSession(sessionId);
 
-  function selectModule(nextId: StudentModuleId) {
-    if (nextId === activeModule) return;
-    setTransitionDir(getModuleOrder(nextId) >= getModuleOrder(activeModule) ? "forward" : "backward");
-    setActiveModule(nextId);
-  }
+  useEffect(() => {
+    let cancelled = false;
+    fetchExerciseConfigApi<{ kelly?: string }>()
+      .then((remote) => {
+        if (cancelled || !remote) return;
+        setRigMode(resolveRigMode(remote.kelly));
+      })
+      .catch(() => {
+        // Keep stored rig mode if backend is unavailable
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
-  const currentModule =
-    STUDENT_MODULES.find((item) => item.id === activeModule) || STUDENT_MODULES[0];
+  const selectModule = useCallback((nextId: StudentModuleId) => {
+    setActiveModule((prev) => {
+      if (nextId === prev) return prev;
+      setTransitionDir(getModuleOrder(nextId) >= getModuleOrder(prev) ? "forward" : "backward");
+      return nextId;
+    });
+  }, []);
+
+  const handleManifoldValveChange = useCallback(
+    (
+      id: StandpipeAndChokeManifoldsValveId,
+      state: StandpipeAndChokeManifoldsValveState
+    ) => {
+      setManifoldValves((prev) => (prev[id] === state ? prev : { ...prev, [id]: state }));
+    },
+    []
+  );
+
+  const handleOpenManifolds = useCallback(() => {
+    selectModule("standpipe-and-choke-manifolds");
+  }, [selectModule]);
+
   const isConsoleModule =
     activeModule === "surface-graphics" ||
     activeModule === "remote-choke" ||
@@ -216,24 +290,69 @@ export function StudentSimulatorPage({
 
       <main className={`sim-main${isConsoleModule ? " sim-main--console" : ""}`}>
         <div
-          key={activeModule}
           id="sim-view-stage"
           className={`sim-stage sim-stage--${transitionDir}${isConsoleModule ? " sim-stage--wide" : ""}`}
         >
-          {activeModule === "dashboard" ? (
+          <div
+            id="sim-pane-dashboard"
+            className="sim-tab-pane"
+            hidden={activeModule !== "dashboard"}
+          >
             <SimulatorHomeCard headingId="student-page-heading" />
-          ) : activeModule === "surface-graphics" ? (
-            <SurfaceGraphicsConsole />
-          ) : activeModule === "remote-choke" ? (
+          </div>
+
+          <div
+            id="sim-pane-surface-graphics"
+            className="sim-tab-pane sim-tab-pane--console"
+            hidden={activeModule !== "surface-graphics"}
+          >
+            <SurfaceGraphicsConsole
+              rigMode={rigMode}
+              manifoldValves={manifoldValves}
+              callbacks={{ onOpenManifolds: handleOpenManifolds }}
+            />
+          </div>
+
+          <div
+            id="sim-pane-standpipe-and-choke-manifolds"
+            className="sim-tab-pane sim-tab-pane--console"
+            hidden={activeModule !== "standpipe-and-choke-manifolds"}
+          >
+            <StandpipeAndChokeManifoldsConsole
+              callbacks={{ onValveChange: handleManifoldValveChange }}
+            />
+          </div>
+
+          <div
+            id="sim-pane-remote-choke"
+            className="sim-tab-pane sim-tab-pane--console"
+            hidden={activeModule !== "remote-choke"}
+          >
             <RemoteChokeConsole />
-          ) : activeModule === "surface-bop-control" ? (
+          </div>
+
+          <div
+            id="sim-pane-surface-bop-control"
+            className="sim-tab-pane sim-tab-pane--console"
+            hidden={activeModule !== "surface-bop-control"}
+          >
             <SurfaceBopControlConsole />
-          ) : activeModule === "standpipe-and-choke-manifolds" ? (
-            <StandpipeAndChokeManifoldsConsole />
-          ) : activeModule === "mud-pump-tank-line-up" ? (
+          </div>
+
+          <div
+            id="sim-pane-mud-pump-tank-line-up"
+            className="sim-tab-pane sim-tab-pane--console"
+            hidden={activeModule !== "mud-pump-tank-line-up"}
+          >
             <MudPumpTankLineUpConsole />
-          ) : (
-            <section className="sim-module-card sim-module-card--console" aria-label={currentModule.label}>
+          </div>
+
+          <div
+            id="sim-pane-data"
+            className="sim-tab-pane"
+            hidden={activeModule !== "data"}
+          >
+            <section className="sim-module-card sim-module-card--console" aria-label="Data">
               {error && (
                 <div className="sim-alarm-banner sim-alarm--critical" role="alert">
                   <span>{error}</span>
@@ -248,110 +367,127 @@ export function StudentSimulatorPage({
                   Connecting to Rust simulator core for session {sessionId || "demo-session"}...
                 </div>
               ) : (
-                <>
-                  {activeModule === "accumulator" && (
-                    <div className="sim-console-body">
-                      <div className="sim-metrics-grid">
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Bottle Bank</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.accumulator_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Manifold Regulated</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.manifold_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Annular Regulated</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.annular_psi, 0)} psi</strong>
-                        </div>
-                      </div>
-
-                      <div className="sim-action-row">
-                        <button
-                          type="button"
-                          id="acc-recharge-btn"
-                          className="dash-btn-primary"
-                          onClick={() => sendCommand({ type: "recharge_accumulator" })}
-                        >
-                          {telemetry.charging ? "Charging Bank..." : "Recharge Accumulator"}
-                        </button>
-                      </div>
+                <div className="sim-console-body">
+                  <div className="sim-metrics-grid sim-metrics-grid--data">
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Hydrostatic Pressure</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.hydrostatic_psi, 0)} psi</strong>
                     </div>
-                  )}
-
-                  {activeModule === "data" && (
-                    <div className="sim-console-body">
-                      <div className="sim-metrics-grid sim-metrics-grid--data">
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Hydrostatic Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.hydrostatic_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Bottomhole Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.bottomhole_pressure_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Formation Pressure</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.formation_pressure_psi, 0)} psi</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Mud Weight</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.mud_weight_ppg, 2)} ppg</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Active Pit Volume</span>
-                          <strong className="sim-metric-val">{fmt(telemetry.pit_volume_bbl, 1)} bbl</strong>
-                        </div>
-                        <div className="sim-metric-box">
-                          <span className="sim-metric-label">Pit Gain</span>
-                          <strong className="sim-metric-val">+{fmt(telemetry.pit_gain_bbl, 2)} bbl</strong>
-                        </div>
-                      </div>
-
-                      <div className="sim-action-row">
-                        <button
-                          type="button"
-                          id="sim-inject-kick-btn"
-                          className="dash-btn-primary"
-                          onClick={() =>
-                            sendCommand({
-                              type: "inject_kick",
-                              payload: { intensity_psi: 450 },
-                            })
-                          }
-                        >
-                          Inject Kick (+450 psi)
-                        </button>
-                        <button
-                          type="button"
-                          id="sim-pause-btn"
-                          className="dash-btn-secondary"
-                          onClick={() =>
-                            sendCommand({
-                              type: "pause",
-                              payload: { paused: !telemetry.paused },
-                            })
-                          }
-                        >
-                          {telemetry.paused ? "Resume Simulation" : "Pause Simulation"}
-                        </button>
-                        <button
-                          type="button"
-                          id="sim-reset-btn"
-                          className="dash-btn-secondary"
-                          onClick={() => {
-                            sendCommand({ type: "reset" });
-                          }}
-                        >
-                          Reset Simulation
-                        </button>
-                      </div>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Bottomhole Pressure</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.bottomhole_pressure_psi, 0)} psi</strong>
                     </div>
-                  )}
-                </>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Formation Pressure</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.formation_pressure_psi, 0)} psi</strong>
+                    </div>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Mud Weight</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.mud_weight_ppg, 2)} ppg</strong>
+                    </div>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Active Pit Volume</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.pit_volume_bbl, 1)} bbl</strong>
+                    </div>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Pit Gain</span>
+                      <strong className="sim-metric-val">+{fmt(telemetry.pit_gain_bbl, 2)} bbl</strong>
+                    </div>
+                  </div>
+
+                  <div className="sim-action-row">
+                    <button
+                      type="button"
+                      id="sim-inject-kick-btn"
+                      className="dash-btn-primary"
+                      onClick={() =>
+                        sendCommand({
+                          type: "inject_kick",
+                          payload: { intensity_psi: 450 },
+                        })
+                      }
+                    >
+                      Inject Kick (+450 psi)
+                    </button>
+                    <button
+                      type="button"
+                      id="sim-pause-btn"
+                      className="dash-btn-secondary"
+                      onClick={() =>
+                        sendCommand({
+                          type: "pause",
+                          payload: { paused: !telemetry.paused },
+                        })
+                      }
+                    >
+                      {telemetry.paused ? "Resume Simulation" : "Pause Simulation"}
+                    </button>
+                    <button
+                      type="button"
+                      id="sim-reset-btn"
+                      className="dash-btn-secondary"
+                      onClick={() => {
+                        sendCommand({ type: "reset" });
+                      }}
+                    >
+                      Reset Simulation
+                    </button>
+                  </div>
+                </div>
               )}
             </section>
-          )}
+          </div>
+
+          <div
+            id="sim-pane-accumulator"
+            className="sim-tab-pane"
+            hidden={activeModule !== "accumulator"}
+          >
+            <section className="sim-module-card sim-module-card--console" aria-label="Accumulator">
+              {error && (
+                <div className="sim-alarm-banner sim-alarm--critical" role="alert">
+                  <span>{error}</span>
+                  <button type="button" className="sim-inline-btn" onClick={reconnect}>
+                    Retry
+                  </button>
+                </div>
+              )}
+
+              {!telemetry ? (
+                <div className="sim-loading-box" role="status">
+                  Connecting to Rust simulator core for session {sessionId || "demo-session"}...
+                </div>
+              ) : (
+                <div className="sim-console-body">
+                  <div className="sim-metrics-grid">
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Bottle Bank</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.accumulator_psi, 0)} psi</strong>
+                    </div>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Manifold Regulated</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.manifold_psi, 0)} psi</strong>
+                    </div>
+                    <div className="sim-metric-box">
+                      <span className="sim-metric-label">Annular Regulated</span>
+                      <strong className="sim-metric-val">{fmt(telemetry.annular_psi, 0)} psi</strong>
+                    </div>
+                  </div>
+
+                  <div className="sim-action-row">
+                    <button
+                      type="button"
+                      id="acc-recharge-btn"
+                      className="dash-btn-primary"
+                      onClick={() => sendCommand({ type: "recharge_accumulator" })}
+                    >
+                      {telemetry.charging ? "Charging Bank..." : "Recharge Accumulator"}
+                    </button>
+                  </div>
+                </div>
+              )}
+            </section>
+          </div>
         </div>
       </main>
     </div>
