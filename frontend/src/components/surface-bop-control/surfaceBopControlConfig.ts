@@ -21,6 +21,8 @@ export type SurfaceBopControlValveKey =
   | "lower_rams";
 
 export type SurfaceBopControlValveState = "open" | "close";
+export type SurfaceBopControlValveDisplayState = "open" | "close" | "transition";
+export type SurfaceBopControlCircuit = "annular" | "manifold";
 export type SurfaceBopControlButtonMode = "neutral" | "green" | "red";
 
 export interface SurfaceBopControlButtonPalette {
@@ -44,6 +46,12 @@ export interface SurfaceBopControlValveSpec {
   openId: string;
   closeId: string;
   initial: SurfaceBopControlValveState;
+  openColor: Exclude<SurfaceBopControlButtonMode, "neutral">;
+  closeColor: Exclude<SurfaceBopControlButtonMode, "neutral">;
+  durationMs: number;
+  gallons: number;
+  circuit: SurfaceBopControlCircuit;
+  pressureDropPsi: number;
 }
 
 export interface SurfaceBopControlCallbacks {
@@ -124,17 +132,92 @@ export const BTN_PALETTES: Record<SurfaceBopControlButtonMode, SurfaceBopControl
   },
 };
 
+export const PUSH_TO_OPERATE_DURATION_MS = 5000;
+export const LIMIT_SWITCH_DEADBAND = 0.08;
+export const NOMINAL_ANNULAR_PSI = 900;
+export const NOMINAL_MANIFOLD_PSI = 1500;
+export const NOMINAL_ACCUMULATOR_PSI = 3000;
+export const NOMINAL_AIR_PSI = 120;
+export const ACCUMULATOR_PSI_PER_GAL = 15;
+export const ACCUMULATOR_RECHARGE_PSI_PER_SEC = 85;
+export const MIN_ACCUMULATOR_PSI = 1200;
+
 export const SURFACE_BOP_CONTROL_VALVES: readonly SurfaceBopControlValveSpec[] = [
-  { key: "annular", openId: "btn_annular_open", closeId: "btn_annular_close", initial: "open" },
-  { key: "upper_rams", openId: "btn_upper_rams_open", closeId: "btn_upper_rams_close", initial: "open" },
-  { key: "blind_rams", openId: "btn_blind_rams_open", closeId: "btn_blind_rams_close", initial: "open" },
-  { key: "kill_line", openId: "btn_kill_line_open", closeId: "btn_kill_line_close", initial: "close" },
-  { key: "choke_line", openId: "btn_choke_line_open", closeId: "btn_choke_line_close", initial: "close" },
-  { key: "lower_rams", openId: "btn_lower_rams_open", closeId: "btn_lower_rams_close", initial: "open" },
+  {
+    key: "annular",
+    openId: "btn_annular_open",
+    closeId: "btn_annular_close",
+    initial: "open",
+    openColor: "green",
+    closeColor: "red",
+    durationMs: 18000,
+    gallons: 18.5,
+    circuit: "annular",
+    pressureDropPsi: 220,
+  },
+  {
+    key: "upper_rams",
+    openId: "btn_upper_rams_open",
+    closeId: "btn_upper_rams_close",
+    initial: "open",
+    openColor: "green",
+    closeColor: "red",
+    durationMs: 12000,
+    gallons: 5.8,
+    circuit: "manifold",
+    pressureDropPsi: 280,
+  },
+  {
+    key: "blind_rams",
+    openId: "btn_blind_rams_open",
+    closeId: "btn_blind_rams_close",
+    initial: "open",
+    openColor: "green",
+    closeColor: "red",
+    durationMs: 12000,
+    gallons: 5.8,
+    circuit: "manifold",
+    pressureDropPsi: 280,
+  },
+  {
+    key: "kill_line",
+    openId: "btn_kill_line_open",
+    closeId: "btn_kill_line_close",
+    initial: "close",
+    openColor: "red",
+    closeColor: "green",
+    durationMs: 6000,
+    gallons: 1.2,
+    circuit: "manifold",
+    pressureDropPsi: 180,
+  },
+  {
+    key: "choke_line",
+    openId: "btn_choke_line_open",
+    closeId: "btn_choke_line_close",
+    initial: "close",
+    openColor: "red",
+    closeColor: "green",
+    durationMs: 6000,
+    gallons: 1.2,
+    circuit: "manifold",
+    pressureDropPsi: 180,
+  },
+  {
+    key: "lower_rams",
+    openId: "btn_lower_rams_open",
+    closeId: "btn_lower_rams_close",
+    initial: "open",
+    openColor: "green",
+    closeColor: "red",
+    durationMs: 12000,
+    gallons: 5.8,
+    circuit: "manifold",
+    pressureDropPsi: 280,
+  },
 ];
 
 export const MOMENTARY_BUTTON_IDS: readonly string[] = [
-  "btn_push_to_operate",
   "btn_annular_pressure_inc",
   "btn_annular_pressure_dec",
   "btn_manifold_pressure_inc",
