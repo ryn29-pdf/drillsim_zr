@@ -1,8 +1,15 @@
 import { useEffect, useRef } from "react";
 import consoleSvgMarkup from "../../assets/standpipe-and-choke-manifolds/console-base.svg?raw";
+import { scopeSvgDefs } from "../../utils/scopeSvgDefs";
 import type { StandpipeAndChokeManifoldsCallbacks } from "./standpipeAndChokeManifoldsConfig";
 import { mountStandpipeAndChokeManifoldsConsole } from "./standpipeAndChokeManifoldsEngine";
 import "./standpipe-and-choke-manifolds.css";
+
+const SCOPED_CONSOLE_SVG = scopeSvgDefs(consoleSvgMarkup, "scm_", [
+  "pipeH",
+  "pipeV",
+  "chokeLcdGlow",
+]);
 
 interface StandpipeAndChokeManifoldsConsoleProps {
   callbacks?: StandpipeAndChokeManifoldsCallbacks;
@@ -20,7 +27,7 @@ export function StandpipeAndChokeManifoldsConsole({
     const stage = stageRef.current;
     if (!stage) return;
 
-    stage.innerHTML = consoleSvgMarkup;
+    stage.innerHTML = SCOPED_CONSOLE_SVG;
     const svgRoot = stage.querySelector("svg");
     if (!(svgRoot instanceof SVGSVGElement)) return;
 

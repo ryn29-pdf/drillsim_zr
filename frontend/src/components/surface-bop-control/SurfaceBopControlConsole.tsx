@@ -1,8 +1,11 @@
 import { useEffect, useRef } from "react";
 import consoleSvgMarkup from "../../assets/surface-bop-control/console-base.svg?raw";
+import { scopeSvgDefs } from "../../utils/scopeSvgDefs";
 import type { SurfaceBopControlCallbacks } from "./surfaceBopControlConfig";
 import { mountSurfaceBopControlConsole } from "./surfaceBopControlEngine";
 import "./surface-bop-control.css";
+
+const SCOPED_CONSOLE_SVG = scopeSvgDefs(consoleSvgMarkup, "bop_");
 
 interface SurfaceBopControlConsoleProps {
   callbacks?: SurfaceBopControlCallbacks;
@@ -18,7 +21,7 @@ export function SurfaceBopControlConsole({ callbacks }: SurfaceBopControlConsole
     const stage = stageRef.current;
     if (!stage) return;
 
-    stage.innerHTML = consoleSvgMarkup;
+    stage.innerHTML = SCOPED_CONSOLE_SVG;
     const svgRoot = stage.querySelector("svg");
     if (!(svgRoot instanceof SVGSVGElement)) return;
 

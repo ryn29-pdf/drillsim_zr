@@ -1,4 +1,36 @@
+import type {
+  StandpipeAndChokeManifoldsValveId,
+  StandpipeAndChokeManifoldsValveState,
+} from "../standpipe-and-choke-manifolds/standpipeAndChokeManifoldsConfig";
+
 export type SurfaceGraphicsRigMode = "tds" | "kelly";
+
+export const MINI_VALVE_OPEN_COLOR = "#00FF00";
+export const MINI_VALVE_CLOSED_COLOR = "#585858";
+
+export const MANIFOLD_MINI_VALVE_MAP: Readonly<Record<StandpipeAndChokeManifoldsValveId, string>> = {
+  // Standpipe manifold (9 valves)
+  valve_sp_bleed: "v_sp_bleed",
+  valve_sp_top: "v_sp_riser_top",
+  valve_sp_mp1: "v_sp_mp1",
+  valve_sp_choke_drop: "v_sp_choke",
+  valve_sp_kill_drop: "v_sp_kill",
+  valve_sp_mp2: "v_sp_mp2",
+  valve_sp_mid_left: "v_sp_hdr_left",
+  valve_sp_mid_center: "v_sp_hdr_mid",
+  valve_sp_mid_right: "v_sp_hdr_right",
+  // Choke manifold (10 valves)
+  valve_cm_left_upper: "v_cm_c1_upper",
+  valve_cm_left_mid: "v_cm_c1_mid",
+  valve_cm_left_lower: "v_cm_c1_lower",
+  valve_cm_mid_upper: "v_cm_c2_upper",
+  valve_cm_mid_mid: "v_cm_c2_mid",
+  valve_cm_mid_lower: "v_cm_c2_lower",
+  valve_cm_right_upper: "v_cm_c3_upper",
+  valve_cm_right_mid: "v_cm_c3_mid",
+  valve_cm_right_lower: "v_cm_c3_lower",
+  valve_cm_cross_lower: "v_cm_cross_mid",
+};
 
 export interface SurfaceGraphicsAlarmConfig {
   boxRect: readonly [number, number, number, number];
@@ -33,9 +65,14 @@ export interface SurfaceGraphicsCallbacks {
   onSlipsChange?: (slipsIn: boolean) => void;
   onAutoDrillChange?: (on: boolean) => void;
   onReset?: () => void;
+  onOpenManifolds?: () => void;
 }
 
 export interface SurfaceGraphicsController {
+  setRigMode: (mode: SurfaceGraphicsRigMode) => void;
+  setManifoldValves: (
+    valves: Partial<Record<StandpipeAndChokeManifoldsValveId, StandpipeAndChokeManifoldsValveState>>
+  ) => void;
   destroy: () => void;
 }
 
