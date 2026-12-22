@@ -82,6 +82,7 @@ export function CampusesPanel() {
       if (formMode === "create") {
         saved = await createCampusApi({
           name: values.name,
+          code: values.code,
           maxInstructors: values.maxInstructors,
           address: values.address || undefined,
           phone: values.phone || undefined,
@@ -90,6 +91,7 @@ export function CampusesPanel() {
       } else if (formCampus) {
         saved = await updateCampusApi(formCampus.id, {
           name: values.name,
+          code: values.code,
           maxInstructors: values.maxInstructors,
           address: values.address || null,
           phone: values.phone || null,
@@ -222,6 +224,7 @@ export function CampusesPanel() {
                   <div>
                     <h2 className="dash-panel-title">{campus.name}</h2>
                     <p className="dash-panel-sub">
+                      {campus.code ? `Code ${campus.code} · ` : ""}
                       {campus.instructorCount} / {campus.maxInstructors} instructors
                     </p>
                   </div>

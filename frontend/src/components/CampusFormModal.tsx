@@ -4,6 +4,7 @@ import { getCampusLogoUrl, type CampusRecord } from "../services/api";
 
 export interface CampusFormValues {
   name: string;
+  code: string;
   maxInstructors: number;
   address: string;
   phone: string;
@@ -28,7 +29,8 @@ export function CampusFormModal({
   onClose,
 }: CampusFormModalProps) {
   const [name, setName] = useState("");
-  const [maxInstructors, setMaxInstructors] = useState("5");
+  const [code, setCode] = useState("");
+  const [maxInstructors, setMaxInstructors] = useState("10");
   const [address, setAddress] = useState("");
   const [phone, setPhone] = useState("");
   const [logoDataUrl, setLogoDataUrl] = useState<string | null>(null);
@@ -43,7 +45,8 @@ export function CampusFormModal({
     if (!open) return;
 
     setName(initial?.name ?? "");
-    setMaxInstructors(initial ? String(initial.maxInstructors) : "5");
+    setCode(initial?.code ?? "");
+    setMaxInstructors(initial ? String(initial.maxInstructors) : "10");
     setAddress(initial?.address ?? "");
     setPhone(initial?.phone ?? "");
     setLogoDataUrl(null);
@@ -116,6 +119,7 @@ export function CampusFormModal({
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const trimmedName = name.trim();
+    const cleanCode = code.trim().toUpperCase();
     const parsedMax = Number.parseInt(maxInstructors, 10);
     const trimmedAddress = address.trim();
     const trimmedPhone = phone.trim();
@@ -127,6 +131,10 @@ export function CampusFormModal({
     }
     if (trimmedName.length > 120) {
       setErrorMsg("Campus name must be 120 characters or fewer.");
+      return;
+    }
+    if (!/^[A-Z]{2,3}$/.test(cleanCode)) {
+      setErrorMsg("Campus code must be 2-3 letters, for example ITS.");
       return;
     }
     if (!Number.isFinite(parsedMax) || parsedMax < 1 || parsedMax > 100) {
@@ -153,6 +161,7 @@ export function CampusFormModal({
     try {
       const result = await onSubmit({
         name: trimmedName,
+        code: cleanCode,
         maxInstructors: parsedMax,
         address: trimmedAddress,
         phone: trimmedPhone,
@@ -247,6 +256,26 @@ export function CampusFormModal({
               value={name}
               onChange={(event) => setName(event.target.value)}
             />
+          </div>
+
+          <div className="field-group">
+            <label htmlFor="campus-code" className="field-label">
+              Campus Code
+            </label>
+            <input
+              id="campus-code"
+              type="text"
+              className="field-input"
+              placeholder="e.g. ITS"
+              maxLength={3}
+              autoComplete="off"
+              spellCheck={false}
+              value={code}
+              onChange={(event) => setCode(event.target.value.toUpperCase())}
+            />
+            <p className="field-helper">
+              2-3 letters used for token codes, for example ITS becomes DS-ITS-STD01.
+            </p>
           </div>
 
           <div className="field-group">
