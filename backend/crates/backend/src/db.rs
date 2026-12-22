@@ -95,32 +95,6 @@ async fn seed_defaults(pool: &MySqlPool) -> Result<(), sqlx::Error> {
         info!("seeded default accounts (admin / instructor)");
     }
 
-    let token_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM tokens")
-        .fetch_one(pool)
-        .await?;
-
-    if token_count.0 == 0 {
-        let defaults = [
-            ("tok-1", "RIG-A1", "DSZR-2026-A104", 18, true),
-            ("tok-2", "RIG-B2", "DSZR-2026-B208", 12, true),
-            ("tok-3", "KICK-04", "DSZR-2026-K412", 9, true),
-            ("tok-4", "BOP-09", "DSZR-2026-P901", 0, false),
-        ];
-        for (id, group_label, code, used_count, active) in defaults {
-            sqlx::query(
-                "INSERT INTO tokens (id, group_label, code, used_count, active, allowed_ip) VALUES (?, ?, ?, ?, ?, '127.0.0.1')",
-            )
-            .bind(id)
-            .bind(group_label)
-            .bind(code)
-            .bind(used_count)
-            .bind(active)
-            .execute(pool)
-            .await?;
-        }
-        info!("seeded default access tokens");
-    }
-
     let scenario_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM scenarios")
         .fetch_one(pool)
         .await?;
