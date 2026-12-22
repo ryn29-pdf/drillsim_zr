@@ -121,6 +121,7 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         .route("/api/tokens/reset", post(tokens::reset_tokens))
         .route("/api/tokens/{id}/toggle", patch(tokens::toggle_token))
         .route("/api/tokens/{id}/ip", patch(tokens::update_token_ip))
+        .route("/api/tokens/{id}/done", post(tokens::done_token))
         .route("/api/scenarios", get(scenarios::list_scenarios))
         .route("/api/scenarios/{id}/toggle", patch(scenarios::toggle_scenario))
         .route("/api/activities", get(scenarios::list_activities))
