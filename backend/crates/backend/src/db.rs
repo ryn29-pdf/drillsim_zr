@@ -176,35 +176,5 @@ async fn seed_defaults(pool: &MySqlPool) -> Result<(), sqlx::Error> {
         info!("seeded default exercise_configs");
     }
 
-    let session_count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM sim_sessions")
-        .fetch_one(pool)
-        .await?;
-
-    if session_count.0 == 0 {
-        let history = [
-            ("act-1", "SIM_000142", "Kick Detection Drill", Some("DSZR-2026-A104"), "Trainee #014", 94, "Completed"),
-            ("act-2", "SIM_000141", "BOP Shut-In Procedure", Some("DSZR-2026-A104"), "Trainee #008", 91, "Completed"),
-            ("act-3", "SIM_000140", "Wait & Weight Method", Some("DSZR-2026-B208"), "Trainee #021", 76, "In Progress"),
-            ("act-4", "SIM_000139", "Choke Manifold Control", Some("DSZR-2026-K412"), "Trainee #019", 62, "Needs Review"),
-            ("act-5", "SIM_000138", "Driller's Method Lab", Some("DSZR-2026-A104"), "Trainee #005", 96, "Completed"),
-            ("act-6", "SIM_000137", "Pit Gain Monitoring", Some("DSZR-2026-B208"), "Trainee #011", 88, "Completed"),
-        ];
-        for (id, session_code, scenario_name, token_code, trainee_label, score_pct, status) in history {
-            sqlx::query(
-                "INSERT INTO sim_sessions (id, session_code, scenario_name, student_token_code, trainee_label, score_pct, status) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            )
-            .bind(id)
-            .bind(session_code)
-            .bind(scenario_name)
-            .bind(token_code)
-            .bind(trainee_label)
-            .bind(score_pct)
-            .bind(status)
-            .execute(pool)
-            .await?;
-        }
-        info!("seeded default sim_sessions history");
-    }
-
     Ok(())
 }
