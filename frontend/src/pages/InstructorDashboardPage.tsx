@@ -262,9 +262,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
         setTokens(remoteTokens);
         saveTokens(remoteTokens);
         setScenarios(remoteScenarios);
-        if (remoteActivities.length > 0) {
-          setActivities(remoteActivities);
-        }
+        setActivities(remoteActivities);
       })
       .catch(() => {
         // Keep local defaults if backend is temporarily unreachable
@@ -453,9 +451,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
       });
       try {
         const freshActivities = await fetchActivitiesApi();
-        if (freshActivities.length > 0) {
-          setActivities(freshActivities);
-        }
+        setActivities(freshActivities);
       } catch {
         // Keep current activities if refresh fails
       }
@@ -697,7 +693,9 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               {filteredActivities.length === 0 ? (
                 <tr>
                   <td colSpan={8} className="dash-empty-row">
-                    No training activities match the current filter.
+                    {activities.length === 0
+                      ? "No training activities yet. Student sessions will appear here after they enter a token."
+                      : "No training activities match the current filter."}
                   </td>
                 </tr>
               ) : (

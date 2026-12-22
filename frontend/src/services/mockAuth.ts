@@ -170,68 +170,7 @@ export const CHART_DATA: Record<ChartMode, ChartDatum[]> = {
   ],
 };
 
-export const DEFAULT_ACTIVITIES: ActivityRecord[] = [
-  {
-    id: "act-1",
-    scenario: "Kick Detection Drill",
-    sessionId: "SIM_000142",
-    traineeLabel: "Trainee #014",
-    date: "09 Dec, 2026",
-    time: "09:15 AM",
-    score: "94%",
-    status: "Completed",
-  },
-  {
-    id: "act-2",
-    scenario: "BOP Shut-In Procedure",
-    sessionId: "SIM_000141",
-    traineeLabel: "Trainee #008",
-    date: "09 Dec, 2026",
-    time: "08:40 AM",
-    score: "91%",
-    status: "Completed",
-  },
-  {
-    id: "act-3",
-    scenario: "Wait & Weight Method",
-    sessionId: "SIM_000140",
-    traineeLabel: "Trainee #021",
-    date: "08 Dec, 2026",
-    time: "04:20 PM",
-    score: "76%",
-    status: "In Progress",
-  },
-  {
-    id: "act-4",
-    scenario: "Choke Manifold Control",
-    sessionId: "SIM_000139",
-    traineeLabel: "Trainee #019",
-    date: "08 Dec, 2026",
-    time: "02:10 PM",
-    score: "62%",
-    status: "Needs Review",
-  },
-  {
-    id: "act-5",
-    scenario: "Driller's Method Lab",
-    sessionId: "SIM_000138",
-    traineeLabel: "Trainee #005",
-    date: "07 Dec, 2026",
-    time: "11:05 AM",
-    score: "96%",
-    status: "Completed",
-  },
-  {
-    id: "act-6",
-    scenario: "Pit Gain Monitoring",
-    sessionId: "SIM_000137",
-    traineeLabel: "Trainee #011",
-    date: "07 Dec, 2026",
-    time: "09:30 AM",
-    score: "88%",
-    status: "Completed",
-  },
-];
+export const DEFAULT_ACTIVITIES: ActivityRecord[] = [];
 
 const SESSION_KEY = "drillsim_zr_mock_session_v1";
 const TOKENS_KEY = "drillsim_zr_mock_tokens_v1";
