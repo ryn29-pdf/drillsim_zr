@@ -851,31 +851,29 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
         <div className="dash-sidebar-footer">
           <div className="dash-promo-card">
             <p className="dash-promo-title">Student Access Token</p>
-            <p className="dash-promo-desc">
-              Generate IP-locked cohort tokens for direct simulator access.
-            </p>
-            {isInstructor && (
-              <p className="dash-promo-desc" role="status">
-                {instructorTokenLimitReached
-                  ? `Token limit reached (${ownedTokenCount} / ${INSTRUCTOR_TOKEN_LIMIT}).`
-                  : `${ownedTokenCount} of ${INSTRUCTOR_TOKEN_LIMIT} instructor tokens used.`}
+            {isAdmin ? (
+              <p className="dash-promo-desc">
+                Generate IP-locked campus tokens, maximum 10 tokens per campus.
+              </p>
+            ) : (
+              <p className="dash-promo-desc">
+                Tokens for your campus are managed by admin. Check who is using a token and mark
+                it Done when the session is finished.
               </p>
             )}
             <div className="dash-promo-actions">
-              <button
-                type="button"
-                id="sidebar-new-token-btn"
-                className="dash-btn-primary dash-btn-full"
-                onClick={() => setCreateTokenOpen(true)}
-                disabled={instructorTokenLimitReached}
-                title={
-                  instructorTokenLimitReached
-                    ? "Instructor token limit reached"
-                    : undefined
-                }
-              >
-                New Token
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  id="sidebar-new-token-btn"
+                  className="dash-btn-primary dash-btn-full"
+                  onClick={() => {
+                    void openCreateTokenModal();
+                  }}
+                >
+                  New Token
+                </button>
+              )}
               <button
                 type="button"
                 id="sidebar-logout-btn"
@@ -952,8 +950,8 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 setInfoModal({
                   title: `DrillSim-ZR ${isAdmin ? "Admin" : "Instructor"} Guide`,
                   message: isAdmin
-                    ? "Create campuses in Campuses and configure instructor accounts up to each campus limit. Use Access Tokens to issue IP-locked quick-access codes."
-                    : "Use Access Tokens to issue IP-locked quick-access codes. Each instructor can create up to 10 tokens.",
+                    ? "Create campuses in Campuses and configure instructor accounts up to each campus limit. Create campus tokens in Access Tokens, maximum 10 per campus."
+                    : "Use Access Tokens to see who is using a token in your campus. Press Done when the student session is finished.",
                 })
               }
             >
@@ -1007,20 +1005,18 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
               <span>{isAdmin ? "Admin" : "Instructor"}</span>
             </div>
 
-            <button
-              type="button"
-              id="topbar-new-token-btn"
-              className="dash-btn-primary"
-              onClick={() => setCreateTokenOpen(true)}
-              disabled={instructorTokenLimitReached}
-              title={
-                instructorTokenLimitReached
-                  ? "Instructor token limit reached"
-                  : undefined
-              }
-            >
-              + New Token
-            </button>
+            {isAdmin && (
+              <button
+                type="button"
+                id="topbar-new-token-btn"
+                className="dash-btn-primary"
+                onClick={() => {
+                  void openCreateTokenModal();
+                }}
+              >
+                + New Token
+              </button>
+            )}
           </div>
         </header>
 
@@ -1074,18 +1070,20 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                     <option value="quarter">This Quarter</option>
                   </select>
 
-                  <button
-                    type="button"
-                    id="reset-data-btn"
-                    className="dash-btn-secondary"
-                    onClick={handleResetData}
-                  >
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <polyline points="23 4 23 10 17 10" />
-                      <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                    </svg>
-                    <span>Reset Data</span>
-                  </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      id="reset-data-btn"
+                      className="dash-btn-secondary"
+                      onClick={handleResetData}
+                    >
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                        <polyline points="23 4 23 10 17 10" />
+                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
+                      </svg>
+                      <span>Reset Data</span>
+                    </button>
+                  )}
                 </div>
               </div>
 
@@ -1182,26 +1180,22 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                       <h2 className="dash-panel-title">Access Tokens</h2>
                       <p className="dash-panel-sub">
                         {isInstructor
-                          ? instructorTokenLimitReached
-                            ? `Token limit reached (${ownedTokenCount} / ${INSTRUCTOR_TOKEN_LIMIT}).`
-                            : `${ownedTokenCount} of ${INSTRUCTOR_TOKEN_LIMIT} instructor tokens used`
-                          : "Active cohort access codes"}
+                          ? "Campus token status and current student"
+                          : "Active campus access codes, maximum 10 per campus"}
                       </p>
                     </div>
-                    <button
-                      type="button"
-                      id="add-token-btn"
-                      className="dash-btn-primary"
-                      onClick={() => setCreateTokenOpen(true)}
-                      disabled={instructorTokenLimitReached}
-                      title={
-                        instructorTokenLimitReached
-                          ? "Instructor token limit reached"
-                          : undefined
-                      }
-                    >
-                      + Add New
-                    </button>
+                    {isAdmin && (
+                      <button
+                        type="button"
+                        id="add-token-btn"
+                        className="dash-btn-primary"
+                        onClick={() => {
+                          void openCreateTokenModal();
+                        }}
+                      >
+                        + Add New
+                      </button>
+                    )}
                   </div>
 
                   {renderTokenGrid(tokens.slice(0, 4))}
@@ -1304,33 +1298,34 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 <div>
                   <h1 className="dash-page-title">Access Tokens</h1>
                   <p className="dash-page-subtitle">
-                    Create, copy, or toggle student quick-access tokens ({tokens.length} total).
                     {isInstructor
-                      ? ` You have created ${ownedTokenCount} of ${INSTRUCTOR_TOKEN_LIMIT} tokens.`
-                      : ""}
+                      ? "Monitor tokens for your campus and finish student sessions."
+                      : "Create, copy, or toggle campus access tokens."}{" "}
+                    ({tokens.length} total)
                   </p>
                 </div>
-                <button
-                  type="button"
-                  id="add-token-page-btn"
-                  className="dash-btn-primary"
-                  onClick={() => setCreateTokenOpen(true)}
-                  disabled={instructorTokenLimitReached}
-                  title={
-                    instructorTokenLimitReached
-                      ? "Instructor token limit reached"
-                      : undefined
-                  }
-                >
-                  + Add New
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    id="add-token-page-btn"
+                    className="dash-btn-primary"
+                    onClick={() => {
+                      void openCreateTokenModal();
+                    }}
+                  >
+                    + Add New
+                  </button>
+                )}
               </div>
-              {instructorTokenLimitReached && (
-                <p className="dash-modal-error" role="status">
-                  You have reached the {INSTRUCTOR_TOKEN_LIMIT}-token limit for instructors.
+              {tokens.length === 0 ? (
+                <p className="dash-panel-sub">
+                  {isAdmin
+                    ? "No tokens yet. Create the first token for a campus."
+                    : "No tokens for your campus yet."}
                 </p>
+              ) : (
+                renderTokenGrid(tokens)
               )}
-              {renderTokenGrid(tokens)}
             </section>
           )}
 
@@ -1343,19 +1338,17 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                     Active trainee cohorts enrolled through access tokens.
                   </p>
                 </div>
-                <button
-                  type="button"
-                  className="dash-btn-primary"
-                  onClick={() => setCreateTokenOpen(true)}
-                  disabled={instructorTokenLimitReached}
-                  title={
-                    instructorTokenLimitReached
-                      ? "Instructor token limit reached"
-                      : undefined
-                  }
-                >
-                  + Add Token
-                </button>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="dash-btn-primary"
+                    onClick={() => {
+                      void openCreateTokenModal();
+                    }}
+                  >
+                    + Add Token
+                  </button>
+                )}
               </div>
               {renderActivitiesCard("Enrolled Trainee Activity")}
             </>
@@ -1507,6 +1500,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
 
       <CreateTokenModal
         open={createTokenOpen}
+        campuses={campusesForToken}
         onCreate={handleCreateToken}
         onClose={() => setCreateTokenOpen(false)}
       />
