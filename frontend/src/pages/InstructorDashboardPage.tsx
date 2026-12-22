@@ -22,7 +22,9 @@ import {
 } from "../services/mockAuth";
 import {
   createTokenApi,
+  doneTokenApi,
   fetchActivitiesApi,
+  fetchCampusesApi,
   fetchMyCampusApi,
   fetchScenariosApi,
   fetchTokensApi,
@@ -65,8 +67,6 @@ const NAV_ITEMS: NavItem[] = [
   { id: "reports", label: "Reports", group: "management" },
   { id: "settings", label: "Settings", group: "management" },
 ];
-
-const INSTRUCTOR_TOKEN_LIMIT = 10;
 
 const DEFAULT_SCENARIOS: ScenarioPreset[] = [
   {
@@ -234,17 +234,13 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
   const [tokens, setTokens] = useState<StudentTokenRecord[]>(() => loadTokens());
   const [copiedTokenId, setCopiedTokenId] = useState<string | null>(null);
   const [createTokenOpen, setCreateTokenOpen] = useState(false);
+  const [campusesForToken, setCampusesForToken] = useState<CampusRecord[]>([]);
   const [editingToken, setEditingToken] = useState<StudentTokenRecord | null>(null);
+  const [doneBusyCode, setDoneBusyCode] = useState<string | null>(null);
 
   const [myCampus, setMyCampus] = useState<CampusRecord | null>(null);
   const [myCampusLoading, setMyCampusLoading] = useState(isInstructor);
   const [myCampusError, setMyCampusError] = useState("");
-
-  const ownedTokenCount = isInstructor
-    ? tokens.filter((token) => token.createdBy === session.identifier).length
-    : 0;
-  const instructorTokenLimitReached =
-    isInstructor && ownedTokenCount >= INSTRUCTOR_TOKEN_LIMIT;
 
   const [activitySearch, setActivitySearch] = useState("");
   const [statusFilter, setStatusFilter] = useState<"All" | ActivityStatus>("All");
@@ -362,6 +358,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     setSelectedIds([]);
     setScenarios(DEFAULT_SCENARIOS);
     setRigEnv("onshore");
+    if (!isAdmin) return;
     try {
       const freshTokens = await resetTokensApi();
       setTokens(freshTokens);
@@ -374,11 +371,11 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     }
   }
 
-  async function handleToggleTokenStatus(tokenId: string) {
+  async function handleToggleTokenStatus(code: string) {
     try {
-      const updated = await toggleTokenApi(tokenId);
+      const updated = await toggleTokenApi(code);
       setTokens((prev) => {
-        const next = prev.map((item) => (item.id === tokenId ? updated : item));
+        const next = prev.map((item) => (item.code === code ? updated : item));
         saveTokens(next);
         return next;
       });
@@ -394,34 +391,46 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     if (navigator.clipboard && typeof navigator.clipboard.writeText === "function") {
       navigator.clipboard.writeText(token.code).catch(() => {});
     }
-    setCopiedTokenId(token.id);
+    setCopiedTokenId(token.code);
     window.setTimeout(() => {
-      setCopiedTokenId((current) => (current === token.id ? null : current));
+      setCopiedTokenId((current) => (current === token.code ? null : current));
     }, 1500);
   }
 
-  async function handleCreateToken(groupLabel: string, allowedIp: string) {
+  async function openCreateTokenModal() {
+    if (!isAdmin) return;
     try {
-      const newRecord = await createTokenApi(groupLabel, allowedIp);
+      const campuses = await fetchCampusesApi();
+      setCampusesForToken(campuses);
+      setCreateTokenOpen(true);
+    } catch (err) {
+      setInfoModal({
+        title: "Unable to Load Campuses",
+        message: err instanceof Error ? err.message : "Unable to load campuses.",
+      });
+    }
+  }
+
+  async function handleCreateToken(campusId: string, allowedIp: string): Promise<string | null> {
+    try {
+      const newRecord = await createTokenApi(campusId, allowedIp);
       setTokens((prev) => {
         const updated = [newRecord, ...prev];
         saveTokens(updated);
         return updated;
       });
       setCreateTokenOpen(false);
+      return null;
     } catch (err) {
-      setInfoModal({
-        title: "Create Token Failed",
-        message: err instanceof Error ? err.message : "Unable to create access token.",
-      });
+      return err instanceof Error ? err.message : "Unable to create access token.";
     }
   }
 
-  async function handleUpdateTokenIp(tokenId: string, allowedIp: string): Promise<string | null> {
+  async function handleUpdateTokenIp(code: string, allowedIp: string): Promise<string | null> {
     try {
-      const updated = await updateTokenIpApi(tokenId, allowedIp);
+      const updated = await updateTokenIpApi(code, allowedIp);
       setTokens((prev) => {
-        const next = prev.map((item) => (item.id === tokenId ? updated : item));
+        const next = prev.map((item) => (item.code === code ? updated : item));
         saveTokens(next);
         return next;
       });
@@ -429,6 +438,34 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
       return null;
     } catch (err) {
       return err instanceof Error ? err.message : "Unable to update allowed IP.";
+    }
+  }
+
+  async function handleDoneToken(code: string) {
+    if (doneBusyCode) return;
+    setDoneBusyCode(code);
+    try {
+      const updated = await doneTokenApi(code);
+      setTokens((prev) => {
+        const next = prev.map((item) => (item.code === code ? updated : item));
+        saveTokens(next);
+        return next;
+      });
+      try {
+        const freshActivities = await fetchActivitiesApi();
+        if (freshActivities.length > 0) {
+          setActivities(freshActivities);
+        }
+      } catch {
+        // Keep current activities if refresh fails
+      }
+    } catch (err) {
+      setInfoModal({
+        title: "Finish Session Failed",
+        message: err instanceof Error ? err.message : "Unable to finish the session.",
+      });
+    } finally {
+      setDoneBusyCode(null);
     }
   }
 
@@ -508,7 +545,7 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
     return (
       <div className="dash-tokens-grid">
         {items.map((tok) => (
-          <div key={tok.id} className="dash-token-card">
+          <div key={tok.code} className="dash-token-card">
             <div className="dash-token-top">
               <div className="dash-token-group">
                 <span className="dash-token-icon" aria-hidden="true">
@@ -516,14 +553,25 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                     <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4" />
                   </svg>
                 </span>
-                <span className="dash-token-name">{tok.groupLabel}</span>
+                <span className="dash-token-name">{tok.campusName}</span>
               </div>
-              <button
-                type="button"
-                className="dash-token-status-btn"
-                aria-label={`Toggle ${tok.groupLabel} token status`}
-                onClick={() => handleToggleTokenStatus(tok.id)}
-              >
+              {isAdmin ? (
+                <button
+                  type="button"
+                  className="dash-token-status-btn"
+                  aria-label={`Toggle ${tok.code} token status`}
+                  onClick={() => handleToggleTokenStatus(tok.code)}
+                >
+                  <span
+                    className={
+                      tok.active ? "dash-status-pill dash-status--ok" : "dash-status-pill dash-status--muted"
+                    }
+                  >
+                    <span className="dash-status-dot" aria-hidden="true" />
+                    <span>{tok.active ? "Active" : "Inactive"}</span>
+                  </span>
+                </button>
+              ) : (
                 <span
                   className={
                     tok.active ? "dash-status-pill dash-status--ok" : "dash-status-pill dash-status--muted"
@@ -532,10 +580,13 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                   <span className="dash-status-dot" aria-hidden="true" />
                   <span>{tok.active ? "Active" : "Inactive"}</span>
                 </span>
-              </button>
+              )}
             </div>
 
             <div className="dash-token-code">{tok.code}</div>
+            <div className="dash-token-quota">
+              {tok.studentNow ? `In use by: ${tok.studentNow}` : "Not in use"}
+            </div>
             <div className="dash-token-quota">Allowed IP: {tok.allowedIp}</div>
             {tok.createdBy && (
               <div className="dash-token-quota">Created by: {tok.createdBy}</div>
@@ -547,19 +598,33 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 className="dash-token-copy-btn"
                 onClick={() => handleCopyToken(tok)}
               >
-                <span>{copiedTokenId === tok.id ? "Copied" : "Copy token"}</span>
+                <span>{copiedTokenId === tok.code ? "Copied" : "Copy token"}</span>
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
                   <rect x="9" y="9" width="13" height="13" rx="2" ry="2" />
                   <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1" />
                 </svg>
               </button>
-              <button
-                type="button"
-                className="dash-token-copy-btn"
-                onClick={() => setEditingToken(tok)}
-              >
-                <span>Edit IP</span>
-              </button>
+              {isAdmin && (
+                <button
+                  type="button"
+                  className="dash-token-copy-btn"
+                  onClick={() => setEditingToken(tok)}
+                >
+                  <span>Edit IP</span>
+                </button>
+              )}
+              {tok.studentNow && (
+                <button
+                  type="button"
+                  className="dash-token-copy-btn"
+                  onClick={() => {
+                    void handleDoneToken(tok.code);
+                  }}
+                  disabled={doneBusyCode === tok.code}
+                >
+                  <span>{doneBusyCode === tok.code ? "Finishing..." : "Done"}</span>
+                </button>
+              )}
             </div>
           </div>
         ))}
