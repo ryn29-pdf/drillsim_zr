@@ -118,7 +118,6 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         )
         .route("/api/instructor/campus", get(campuses::get_my_campus))
         .route("/api/tokens", get(tokens::list_tokens).post(tokens::create_token))
-        .route("/api/tokens/reset", post(tokens::reset_tokens))
         .route("/api/tokens/{id}/toggle", patch(tokens::toggle_token))
         .route("/api/tokens/{id}/ip", patch(tokens::update_token_ip))
         .route("/api/tokens/{id}/done", post(tokens::done_token))

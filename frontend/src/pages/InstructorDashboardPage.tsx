@@ -28,7 +28,6 @@ import {
   fetchMyCampusApi,
   fetchScenariosApi,
   fetchTokensApi,
-  resetTokensApi,
   toggleScenarioApi,
   toggleTokenApi,
   updateTokenIpApi,
@@ -345,29 +344,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
       cancelled = true;
     };
   }, [isInstructor]);
-
-  async function handleResetData() {
-    setPeriod("month");
-    setChartMode("monthly");
-    setSelectedBarIndex(2);
-    setSidebarQuery("");
-    setActivitySearch("");
-    setStatusFilter("All");
-    setSelectedIds([]);
-    setScenarios(DEFAULT_SCENARIOS);
-    setRigEnv("onshore");
-    if (!isAdmin) return;
-    try {
-      const freshTokens = await resetTokensApi();
-      setTokens(freshTokens);
-      saveTokens(freshTokens);
-    } catch (err) {
-      setInfoModal({
-        title: "Reset Failed",
-        message: err instanceof Error ? err.message : "Could not reset tokens in MariaDB.",
-      });
-    }
-  }
 
   async function handleToggleTokenStatus(code: string) {
     try {
@@ -1068,20 +1044,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                     <option value="quarter">This Quarter</option>
                   </select>
 
-                  {isAdmin && (
-                    <button
-                      type="button"
-                      id="reset-data-btn"
-                      className="dash-btn-secondary"
-                      onClick={handleResetData}
-                    >
-                      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                        <polyline points="23 4 23 10 17 10" />
-                        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10" />
-                      </svg>
-                      <span>Reset Data</span>
-                    </button>
-                  )}
                 </div>
               </div>
 
@@ -1470,13 +1432,6 @@ export function InstructorDashboardPage({ session, onLogout }: InstructorDashboa
                 </div>
 
                 <div className="dash-settings-actions">
-                  <button
-                    type="button"
-                    className="dash-btn-secondary"
-                    onClick={handleResetData}
-                  >
-                    Reset Mock Data
-                  </button>
                   <button
                     type="button"
                     className="dash-btn-primary"

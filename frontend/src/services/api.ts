@@ -195,12 +195,6 @@ export function doneTokenApi(code: string): Promise<StudentTokenRecord> {
   });
 }
 
-export function resetTokensApi(): Promise<StudentTokenRecord[]> {
-  return requestJson<StudentTokenRecord[]>("/api/tokens/reset", {
-    method: "POST",
-  });
-}
-
 export function fetchCampusesApi(): Promise<CampusRecord[]> {
   return requestJson<CampusRecord[]>("/api/campuses");
 }

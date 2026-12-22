@@ -398,16 +398,3 @@ pub async fn done_token(
     Ok(Json(updated))
 }
 
-pub async fn reset_tokens(
-    State(state): State<AppState>,
-    headers: HeaderMap,
-) -> Result<Json<Vec<StudentTokenDto>>, (StatusCode, Json<ApiError>)> {
-    require_admin(&state, &headers).await?;
-
-    sqlx::query("DELETE FROM tokens")
-        .execute(&state.pool)
-        .await
-        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-
-    Ok(Json(Vec::new()))
-}
