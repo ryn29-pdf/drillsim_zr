@@ -133,8 +133,8 @@ export function CampusFormModal({
       setErrorMsg("Campus name must be 120 characters or fewer.");
       return;
     }
-    if (!/^[A-Z]{2,3}$/.test(cleanCode)) {
-      setErrorMsg("Campus code must be 2-3 letters, for example ITS.");
+    if (!/^[A-Z]{2,4}$/.test(cleanCode)) {
+      setErrorMsg("Campus code must be 2-4 letters, for example ITS.");
       return;
     }
     if (!Number.isFinite(parsedMax) || parsedMax < 1 || parsedMax > 100) {
@@ -267,14 +267,14 @@ export function CampusFormModal({
               type="text"
               className="field-input"
               placeholder="e.g. ITS"
-              maxLength={3}
+              maxLength={4}
               autoComplete="off"
               spellCheck={false}
               value={code}
               onChange={(event) => setCode(event.target.value.toUpperCase())}
             />
             <p className="field-helper">
-              2-3 letters used for token codes, for example ITS becomes DS-ITS-STD01.
+              2-4 letters used for token codes, for example ITS becomes DS-ITS-STD01.
             </p>
           </div>
 

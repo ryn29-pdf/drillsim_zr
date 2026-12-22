@@ -122,11 +122,11 @@ fn validate_campus_name(raw: &str) -> Result<String, (StatusCode, Json<ApiError>
 
 fn validate_campus_code(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)> {
     let code = raw.trim().to_uppercase();
-    let valid = (2..=3).contains(&code.len()) && code.chars().all(|c| c.is_ascii_uppercase());
+    let valid = (2..=4).contains(&code.len()) && code.chars().all(|c| c.is_ascii_uppercase());
     if !valid {
         return Err(json_error(
             StatusCode::BAD_REQUEST,
-            "Campus code must be 2-3 letters.",
+            "Campus code must be 2-4 letters.",
         ));
     }
     Ok(code)

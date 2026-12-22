@@ -198,7 +198,7 @@ pub async fn create_token(
     let Some(campus_code) = code_opt.filter(|value| !value.is_empty()) else {
         return Err(json_error(
             StatusCode::BAD_REQUEST,
-            "Set the campus code (2-3 letters) before creating tokens.",
+            "Set the campus code (2-4 letters) before creating tokens.",
         ));
     };
 
