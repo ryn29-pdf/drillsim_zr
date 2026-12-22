@@ -1,25 +1,41 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
+import type { CampusRecord } from "../services/api";
 
 interface CreateTokenModalProps {
   open: boolean;
-  onCreate: (groupLabel: string, allowedIp: string) => void;
+  campuses: CampusRecord[];
+  onCreate: (campusId: string, allowedIp: string) => Promise<string | null>;
   onClose: () => void;
 }
 
-/** Modal dialog for generating a new student cohort access token. */
-export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalProps) {
-  const [groupLabel, setGroupLabel] = useState("RIG-C3");
+/** Modal dialog for creating a campus access token with one allowed IP. */
+export function CreateTokenModal({
+  open,
+  campuses,
+  onCreate,
+  onClose,
+}: CreateTokenModalProps) {
+  const [campusId, setCampusId] = useState("");
   const [allowedIp, setAllowedIp] = useState("127.0.0.1");
   const [errorMsg, setErrorMsg] = useState("");
-  const groupInputRef = useRef<HTMLInputElement>(null);
+  const [isSubmitting, setIsSubmitting] = useState(false);
+  const campusSelectRef = useRef<HTMLSelectElement>(null);
 
   useEffect(() => {
     if (!open) return;
 
+    setCampusId((current) => {
+      if (campuses.some((campus) => campus.id === current)) {
+        return current;
+      }
+      return campuses[0]?.id ?? "";
+    });
     setErrorMsg("");
+    setIsSubmitting(false);
+
     const timer = window.requestAnimationFrame(() => {
-      groupInputRef.current?.focus();
+      campusSelectRef.current?.focus();
     });
 
     function handleKeyDown(event: KeyboardEvent) {
@@ -33,27 +49,34 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
       window.cancelAnimationFrame(timer);
       document.removeEventListener("keydown", handleKeyDown);
     };
-  }, [open, onClose]);
+  }, [open, campuses, onClose]);
 
   if (!open) return null;
 
-  function handleSubmit(event: FormEvent<HTMLFormElement>) {
+  async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const trimmedGroup = groupLabel.trim().toUpperCase();
     const trimmedIp = allowedIp.trim();
 
-    if (!trimmedGroup) {
-      setErrorMsg("Please enter a rig or cohort label.");
-      groupInputRef.current?.focus();
+    if (!campusId) {
+      setErrorMsg("Select a campus first. Create one in the Campuses menu if none exist.");
+      campusSelectRef.current?.focus();
       return;
     }
-
     if (!trimmedIp) {
       setErrorMsg("Please enter the allowed IP address for quick access.");
       return;
     }
 
-    onCreate(trimmedGroup, trimmedIp);
+    setErrorMsg("");
+    setIsSubmitting(true);
+    try {
+      const result = await onCreate(campusId, trimmedIp);
+      if (result) {
+        setErrorMsg(result);
+      }
+    } finally {
+      setIsSubmitting(false);
+    }
   }
 
   return createPortal(
@@ -69,13 +92,13 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
     >
       <div
         id="create-token-modal"
-        className="modal-card"
+        className="modal-dialog campus-modal-dialog"
         role="dialog"
         aria-modal="true"
         aria-labelledby="create-token-title"
       >
-        <div className="modal-head">
-          <div className="modal-title-row">
+        <div className="modal-header">
+          <div className="modal-heading-group">
             <span className="modal-icon modal-icon--student" aria-hidden="true">
               <svg
                 width="20"
@@ -91,7 +114,7 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
               </svg>
             </span>
             <h2 id="create-token-title" className="modal-title">
-              New Student Access Token
+              New Campus Access Token
             </h2>
           </div>
           <button
@@ -119,19 +142,31 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
 
         <form className="dash-modal-form" noValidate onSubmit={handleSubmit}>
           <div className="field-group">
-            <label htmlFor="new-token-group" className="field-label">
-              Rig / Cohort Label
+            <label htmlFor="new-token-campus" className="field-label">
+              Campus
             </label>
-            <input
-              ref={groupInputRef}
-              id="new-token-group"
-              type="text"
-              className="field-input"
-              placeholder="e.g. RIG-C3"
-              maxLength={16}
-              value={groupLabel}
-              onChange={(event) => setGroupLabel(event.target.value)}
-            />
+            <select
+              ref={campusSelectRef}
+              id="new-token-campus"
+              className="dash-select"
+              value={campusId}
+              onChange={(event) => setCampusId(event.target.value)}
+            >
+              {campuses.length === 0 ? (
+                <option value="">No campus available</option>
+              ) : (
+                campuses.map((campus) => (
+                  <option key={campus.id} value={campus.id}>
+                    {campus.name}
+                    {campus.code ? ` (${campus.code})` : " (set campus code first)"}
+                  </option>
+                ))
+              )}
+            </select>
+            <p className="field-helper">
+              Maximum 10 tokens per campus. Token code is generated from the campus code, for
+              example DS-ITS-STD01.
+            </p>
           </div>
 
           <div className="field-group">
@@ -163,9 +198,9 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
           <div className="modal-actions">
             <button
               type="button"
-              id="cancel-create-token-btn"
               className="modal-btn modal-btn-ghost"
               onClick={onClose}
+              disabled={isSubmitting}
             >
               Cancel
             </button>
@@ -173,8 +208,10 @@ export function CreateTokenModal({ open, onCreate, onClose }: CreateTokenModalPr
               type="submit"
               id="confirm-create-token-btn"
               className="modal-btn modal-btn-primary"
+              disabled={isSubmitting}
+              aria-busy={isSubmitting}
             >
-              Generate Token
+              {isSubmitting ? "Creating token..." : "Create Token"}
             </button>
           </div>
         </form>

@@ -5,7 +5,7 @@ import type { StudentTokenRecord } from "../services/mockAuth";
 interface EditTokenIpModalProps {
   open: boolean;
   token: StudentTokenRecord | null;
-  onUpdate: (tokenId: string, allowedIp: string) => Promise<string | null>;
+  onUpdate: (code: string, allowedIp: string) => Promise<string | null>;
   onClose: () => void;
 }
 
@@ -54,7 +54,7 @@ export function EditTokenIpModal({ open, token, onUpdate, onClose }: EditTokenIp
     setErrorMsg("");
     setIsSubmitting(true);
     try {
-      const result = await onUpdate(token.id, trimmedIp);
+      const result = await onUpdate(token.code, trimmedIp);
       if (result) {
         setErrorMsg(result);
       }
@@ -104,7 +104,7 @@ export function EditTokenIpModal({ open, token, onUpdate, onClose }: EditTokenIp
                 Edit Allowed IP
               </h2>
               <p className="dash-panel-sub">
-                {token.groupLabel} ({token.code})
+                {token.campusName} ({token.code})
               </p>
             </div>
           </div>
