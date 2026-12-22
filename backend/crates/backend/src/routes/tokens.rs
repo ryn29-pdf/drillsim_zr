@@ -6,22 +6,22 @@ use axum::{
     Json,
 };
 use serde::{Deserialize, Serialize};
-use uuid::Uuid;
+use sqlx::MySqlPool;
 
 use crate::{
     routes::auth::{json_error, require_auth, ApiError},
     state::AppState,
 };
 
-const INSTRUCTOR_TOKEN_LIMIT: i64 = 10;
+const CAMPUS_TOKEN_LIMIT: i64 = 10;
 
 #[derive(Debug, Serialize)]
 #[serde(rename_all = "camelCase")]
 pub struct StudentTokenDto {
-    pub id: String,
-    pub group_label: String,
     pub code: String,
-    pub used_count: i32,
+    pub campus_id: String,
+    pub campus_name: String,
+    pub student_now: Option<String>,
     pub active: bool,
     pub allowed_ip: String,
     pub created_by: Option<String>,
@@ -30,7 +30,7 @@ pub struct StudentTokenDto {
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct CreateTokenRequest {
-    pub group_label: String,
+    pub campus_id: String,
     pub allowed_ip: String,
 }
 
@@ -40,15 +40,18 @@ pub struct UpdateTokenIpRequest {
     pub allowed_ip: String,
 }
 
-fn require_token_manager(role: &str) -> Result<(), (StatusCode, Json<ApiError>)> {
-    if role == "admin" || role == "instructor" {
-        Ok(())
-    } else {
-        Err(json_error(
+async fn require_admin(
+    state: &AppState,
+    headers: &HeaderMap,
+) -> Result<crate::routes::auth::AuthContext, (StatusCode, Json<ApiError>)> {
+    let auth = require_auth(state, headers).await?;
+    if auth.role != "admin" {
+        return Err(json_error(
             StatusCode::FORBIDDEN,
-            "Only admins and instructors can manage access tokens.",
-        ))
+            "Only admins can manage access tokens.",
+        ));
     }
+    Ok(auth)
 }
 
 fn validate_allowed_ip(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)> {
@@ -68,21 +71,31 @@ fn validate_allowed_ip(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)
     Ok(parsed.to_string())
 }
 
-fn generate_token_code(prefix: &str) -> String {
-    let cleaned: String = prefix
-        .to_uppercase()
-        .chars()
-        .filter(|c| c.is_ascii_alphanumeric())
-        .take(4)
-        .collect();
-    let tag = if cleaned.is_empty() {
-        "RIG".to_string()
-    } else {
-        cleaned
-    };
-    let uuid_num = Uuid::new_v4().as_u128();
-    let suffix = (uuid_num % 90) + 10;
-    format!("DSZR-2026-{tag}{suffix}")
+async fn fetch_token(
+    pool: &MySqlPool,
+    code: &str,
+) -> Result<Option<StudentTokenDto>, sqlx::Error> {
+    let row: Option<(String, String, String, Option<String>, bool, String, Option<String>)> =
+        sqlx::query_as(
+            "SELECT t.code, t.campus_id, c.name, t.student_now, t.active, t.allowed_ip, u.username FROM tokens t JOIN campuses c ON c.id = t.campus_id LEFT JOIN users u ON u.id = t.created_by WHERE t.code = ?",
+        )
+        .bind(code)
+        .fetch_optional(pool)
+        .await?;
+
+    Ok(row.map(
+        |(code, campus_id, campus_name, student_now, active, allowed_ip, created_by)| {
+            StudentTokenDto {
+                code,
+                campus_id,
+                campus_name,
+                student_now,
+                active,
+                allowed_ip,
+                created_by,
+            }
+        },
+    ))
 }
 
 pub async fn list_tokens(
@@ -90,26 +103,62 @@ pub async fn list_tokens(
     headers: HeaderMap,
 ) -> Result<Json<Vec<StudentTokenDto>>, (StatusCode, Json<ApiError>)> {
     let auth = require_auth(&state, &headers).await?;
-    require_token_manager(&auth.role)?;
 
-    let rows: Vec<(String, String, String, i32, bool, String, Option<String>)> = sqlx::query_as(
-        "SELECT t.id, t.group_label, t.code, t.used_count, t.active, t.allowed_ip, u.username FROM tokens t LEFT JOIN users u ON u.id = t.created_by ORDER BY t.created_at DESC",
-    )
-    .fetch_all(&state.pool)
-    .await
-    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    type TokenRow = (String, String, String, Option<String>, bool, String, Option<String>);
+
+    let rows: Vec<TokenRow> = if auth.role == "admin" {
+        sqlx::query_as(
+            "SELECT t.code, t.campus_id, c.name, t.student_now, t.active, t.allowed_ip, u.username FROM tokens t JOIN campuses c ON c.id = t.campus_id LEFT JOIN users u ON u.id = t.created_by ORDER BY t.created_at DESC, t.code ASC",
+        )
+        .fetch_all(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+    } else if auth.role == "instructor" {
+        let Some(user_id) = auth.user_id.as_deref() else {
+            return Err(json_error(
+                StatusCode::UNAUTHORIZED,
+                "Session expired or invalid.",
+            ));
+        };
+        let user: Option<(Option<String>,)> = sqlx::query_as(
+            "SELECT campus_id FROM users WHERE id = ? AND role_id = 'instructor'",
+        )
+        .bind(user_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+        let Some((Some(campus_id),)) = user else {
+            return Ok(Json(Vec::new()));
+        };
+
+        sqlx::query_as(
+            "SELECT t.code, t.campus_id, c.name, t.student_now, t.active, t.allowed_ip, u.username FROM tokens t JOIN campuses c ON c.id = t.campus_id LEFT JOIN users u ON u.id = t.created_by WHERE t.campus_id = ? ORDER BY t.created_at DESC, t.code ASC",
+        )
+        .bind(campus_id)
+        .fetch_all(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+    } else {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Only admins and instructors can view access tokens.",
+        ));
+    };
 
     let items = rows
         .into_iter()
         .map(
-            |(id, group_label, code, used_count, active, allowed_ip, created_by)| StudentTokenDto {
-                id,
-                group_label,
-                code,
-                used_count,
-                active,
-                allowed_ip,
-                created_by,
+            |(code, campus_id, campus_name, student_now, active, allowed_ip, created_by)| {
+                StudentTokenDto {
+                    code,
+                    campus_id,
+                    campus_name,
+                    student_now,
+                    active,
+                    allowed_ip,
+                    created_by,
+                }
             },
         )
         .collect();
@@ -122,68 +171,93 @@ pub async fn create_token(
     headers: HeaderMap,
     Json(payload): Json<CreateTokenRequest>,
 ) -> Result<(StatusCode, Json<StudentTokenDto>), (StatusCode, Json<ApiError>)> {
-    let auth = require_auth(&state, &headers).await?;
-    require_token_manager(&auth.role)?;
+    let auth = require_admin(&state, &headers).await?;
 
-    if auth.role == "instructor" {
-        let Some(user_id) = auth.user_id.as_deref() else {
-            return Err(json_error(
-                StatusCode::UNAUTHORIZED,
-                "Session expired or invalid.",
-            ));
-        };
-        let count: (i64,) =
-            sqlx::query_as("SELECT COUNT(*) FROM tokens WHERE created_by = ?")
-                .bind(user_id)
-                .fetch_one(&state.pool)
-                .await
-                .map_err(|err| {
-                    json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}"))
-                })?;
-        if count.0 >= INSTRUCTOR_TOKEN_LIMIT {
-            return Err(json_error(
-                StatusCode::FORBIDDEN,
-                format!(
-                    "Instructors can create at most {} student access tokens.",
-                    INSTRUCTOR_TOKEN_LIMIT
-                ),
-            ));
-        }
+    let campus_id = payload.campus_id.trim().to_string();
+    if campus_id.is_empty() {
+        return Err(json_error(StatusCode::BAD_REQUEST, "Campus is required."));
     }
+    let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
 
-    let group_label = payload.group_label.trim().to_uppercase();
-    if group_label.is_empty() {
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let campus: Option<(String, Option<String>)> =
+        sqlx::query_as("SELECT name, code FROM campuses WHERE id = ? FOR UPDATE")
+            .bind(&campus_id)
+            .fetch_optional(&mut *tx)
+            .await
+            .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let Some((campus_name, code_opt)) = campus else {
+        return Err(json_error(StatusCode::NOT_FOUND, "Campus not found."));
+    };
+    let Some(campus_code) = code_opt.filter(|value| !value.is_empty()) else {
         return Err(json_error(
             StatusCode::BAD_REQUEST,
-            "Rig or cohort label is required.",
+            "Set the campus code (2-3 letters) before creating tokens.",
+        ));
+    };
+
+    let count: (i64,) = sqlx::query_as("SELECT COUNT(*) FROM tokens WHERE campus_id = ?")
+        .bind(&campus_id)
+        .fetch_one(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    if count.0 >= CAMPUS_TOKEN_LIMIT {
+        return Err(json_error(
+            StatusCode::CONFLICT,
+            format!(
+                "This campus has reached its maximum of {} access tokens.",
+                CAMPUS_TOKEN_LIMIT
+            ),
         ));
     }
 
-    let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
-    let id = format!("tok-{}", Uuid::new_v4().simple());
-    let code = generate_token_code(&group_label);
-    let created_by = auth.user_id;
+    let existing_codes: Vec<(String,)> =
+        sqlx::query_as("SELECT code FROM tokens WHERE campus_id = ?")
+            .bind(&campus_id)
+            .fetch_all(&mut *tx)
+            .await
+            .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    let prefix = format!("DS-{}-STD", campus_code.to_uppercase());
+    let max_number = existing_codes
+        .iter()
+        .filter_map(|(code,)| {
+            code.strip_prefix(&prefix)
+                .and_then(|suffix| suffix.parse::<u32>().ok())
+        })
+        .max()
+        .unwrap_or(0);
+    let code = format!("{}{:02}", prefix, max_number + 1);
+    let created_by_user = auth.user_id.clone();
     let created_by_username = auth.identifier;
 
     sqlx::query(
-        "INSERT INTO tokens (id, group_label, code, used_count, active, allowed_ip, created_by) VALUES (?, ?, ?, 0, TRUE, ?, ?)",
+        "INSERT INTO tokens (code, campus_id, active, allowed_ip, created_by) VALUES (?, ?, TRUE, ?, ?)",
     )
-    .bind(&id)
-    .bind(&group_label)
     .bind(&code)
+    .bind(&campus_id)
     .bind(&allowed_ip)
-    .bind(&created_by)
-    .execute(&state.pool)
+    .bind(&created_by_user)
+    .execute(&mut *tx)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    tx.commit()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     Ok((
         StatusCode::CREATED,
         Json(StudentTokenDto {
-            id,
-            group_label,
             code,
-            used_count: 0,
+            campus_id,
+            campus_name,
+            student_now: None,
             active: true,
             allowed_ip,
             created_by: Some(created_by_username),
@@ -194,115 +268,146 @@ pub async fn create_token(
 pub async fn toggle_token(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path(code): Path<String>,
 ) -> Result<Json<StudentTokenDto>, (StatusCode, Json<ApiError>)> {
-    let auth = require_auth(&state, &headers).await?;
-    require_token_manager(&auth.role)?;
+    require_admin(&state, &headers).await?;
 
-    let existing: Option<(String, String, String, i32, bool, String, Option<String>)> = sqlx::query_as(
-        "SELECT t.id, t.group_label, t.code, t.used_count, t.active, t.allowed_ip, u.username FROM tokens t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?",
-    )
-    .bind(&id)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-
-    let (id, group_label, code, used_count, active, allowed_ip, created_by) = existing
+    let existing = fetch_token(&state.pool, &code)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
         .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
-    let next_active = !active;
-    sqlx::query("UPDATE tokens SET active = ? WHERE id = ?")
+    let next_active = !existing.active;
+    sqlx::query("UPDATE tokens SET active = ? WHERE code = ?")
         .bind(next_active)
-        .bind(&id)
+        .bind(&code)
         .execute(&state.pool)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     Ok(Json(StudentTokenDto {
-        id,
-        group_label,
-        code,
-        used_count,
         active: next_active,
-        allowed_ip,
-        created_by,
+        ..existing
     }))
 }
 
 pub async fn update_token_ip(
     State(state): State<AppState>,
     headers: HeaderMap,
-    Path(id): Path<String>,
+    Path(code): Path<String>,
     Json(payload): Json<UpdateTokenIpRequest>,
 ) -> Result<Json<StudentTokenDto>, (StatusCode, Json<ApiError>)> {
-    let auth = require_auth(&state, &headers).await?;
-    require_token_manager(&auth.role)?;
+    require_admin(&state, &headers).await?;
 
-    let existing: Option<(String, String, String, i32, bool, String, Option<String>)> = sqlx::query_as(
-        "SELECT t.id, t.group_label, t.code, t.used_count, t.active, t.allowed_ip, u.username FROM tokens t LEFT JOIN users u ON u.id = t.created_by WHERE t.id = ?",
-    )
-    .bind(&id)
-    .fetch_optional(&state.pool)
-    .await
-    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-
-    let (id, group_label, code, used_count, active, _, created_by) =
-        existing.ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
+    let existing = fetch_token(&state.pool, &code)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
 
     let allowed_ip = validate_allowed_ip(&payload.allowed_ip)?;
 
-    sqlx::query("UPDATE tokens SET allowed_ip = ? WHERE id = ?")
+    sqlx::query("UPDATE tokens SET allowed_ip = ? WHERE code = ?")
         .bind(&allowed_ip)
-        .bind(&id)
+        .bind(&code)
         .execute(&state.pool)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
     Ok(Json(StudentTokenDto {
-        id,
-        group_label,
-        code,
-        used_count,
-        active,
         allowed_ip,
-        created_by,
+        ..existing
     }))
+}
+
+pub async fn done_token(
+    State(state): State<AppState>,
+    headers: HeaderMap,
+    Path(code): Path<String>,
+) -> Result<Json<StudentTokenDto>, (StatusCode, Json<ApiError>)> {
+    let auth = require_auth(&state, &headers).await?;
+    if auth.role != "admin" && auth.role != "instructor" {
+        return Err(json_error(
+            StatusCode::FORBIDDEN,
+            "Only admins and instructors can finish token sessions.",
+        ));
+    }
+
+    let token = fetch_token(&state.pool, &code)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
+
+    if auth.role == "instructor" {
+        let Some(user_id) = auth.user_id.as_deref() else {
+            return Err(json_error(
+                StatusCode::UNAUTHORIZED,
+                "Session expired or invalid.",
+            ));
+        };
+        let user: Option<(Option<String>,)> = sqlx::query_as(
+            "SELECT campus_id FROM users WHERE id = ? AND role_id = 'instructor'",
+        )
+        .bind(user_id)
+        .fetch_optional(&state.pool)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+        let Some((Some(campus_id),)) = user else {
+            return Err(json_error(
+                StatusCode::FORBIDDEN,
+                "You are not assigned to a campus.",
+            ));
+        };
+        if campus_id != token.campus_id {
+            return Err(json_error(
+                StatusCode::FORBIDDEN,
+                "You can only finish sessions for tokens in your campus.",
+            ));
+        }
+    }
+
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    sqlx::query(
+        "UPDATE sim_sessions SET status = 'Completed', ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP) WHERE student_token_code = ? AND status = 'In Progress'",
+    )
+    .bind(&code)
+    .execute(&mut *tx)
+    .await
+    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    sqlx::query("UPDATE tokens SET student_now = NULL WHERE code = ?")
+        .bind(&code)
+        .execute(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    tx.commit()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let updated = fetch_token(&state.pool, &code)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?
+        .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Token not found."))?;
+
+    Ok(Json(updated))
 }
 
 pub async fn reset_tokens(
     State(state): State<AppState>,
     headers: HeaderMap,
 ) -> Result<Json<Vec<StudentTokenDto>>, (StatusCode, Json<ApiError>)> {
-    let auth = require_auth(&state, &headers).await?;
-    require_token_manager(&auth.role)?;
+    require_admin(&state, &headers).await?;
 
     sqlx::query("DELETE FROM tokens")
         .execute(&state.pool)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let defaults = [
-        ("tok-1", "RIG-A1", "DSZR-2026-A104", 18, true),
-        ("tok-2", "RIG-B2", "DSZR-2026-B208", 12, true),
-        ("tok-3", "KICK-04", "DSZR-2026-K412", 9, true),
-        ("tok-4", "BOP-09", "DSZR-2026-P901", 0, false),
-    ];
-
-    for (id, group_label, code, used_count, active) in defaults {
-        sqlx::query(
-            "INSERT INTO tokens (id, group_label, code, used_count, active, allowed_ip, created_by) VALUES (?, ?, ?, ?, ?, '127.0.0.1', NULL)",
-        )
-        .bind(id)
-        .bind(group_label)
-        .bind(code)
-        .bind(used_count)
-        .bind(active)
-        .execute(&state.pool)
-        .await
-        .map_err(|err| {
-            json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}"))
-        })?;
-    }
-
-    list_tokens(State(state), headers).await
+    Ok(Json(Vec::new()))
 }

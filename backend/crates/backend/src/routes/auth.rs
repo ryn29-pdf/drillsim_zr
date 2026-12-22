@@ -27,6 +27,7 @@ pub struct LoginRequest {
 #[serde(rename_all = "camelCase")]
 pub struct StudentTokenRequest {
     pub token: String,
+    pub student_name: String,
 }
 
 #[derive(Debug, Serialize)]
@@ -217,16 +218,35 @@ pub async fn login_student_token(
             "Access token is required.",
         ));
     }
+    let student_name = payload.student_name.trim().to_string();
+    if student_name.is_empty() {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Student name is required.",
+        ));
+    }
+    if student_name.chars().count() > 120 {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Student name must be 120 characters or fewer.",
+        ));
+    }
 
-    let row: Option<(String, String, String, i32, bool, String)> = sqlx::query_as(
-        "SELECT id, group_label, code, used_count, active, allowed_ip FROM tokens WHERE code = ?",
+    let mut tx = state
+        .pool
+        .begin()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let row: Option<(String, Option<String>, bool, String)> = sqlx::query_as(
+        "SELECT code, student_now, active, allowed_ip FROM tokens WHERE code = ? FOR UPDATE",
     )
     .bind(&clean_token)
-    .fetch_optional(&state.pool)
+    .fetch_optional(&mut *tx)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (token_id, group_label, code, used_count, active, allowed_ip) = match row {
+    let (code, student_now, active, allowed_ip) = match row {
         Some(r) => r,
         None => {
             return Err(json_error(
@@ -264,11 +284,19 @@ pub async fn login_student_token(
         ));
     }
 
-    let next_used = used_count + 1;
-    sqlx::query("UPDATE tokens SET used_count = ? WHERE id = ?")
-        .bind(next_used)
-        .bind(&token_id)
-        .execute(&state.pool)
+    if let Some(existing_student) = student_now.as_deref() {
+        return Err(json_error(
+            StatusCode::CONFLICT,
+            format!(
+                "This access token is currently used by {existing_student}. Ask your instructor to finish the session first."
+            ),
+        ));
+    }
+
+    sqlx::query("UPDATE tokens SET student_now = ? WHERE code = ?")
+        .bind(&student_name)
+        .bind(&code)
+        .execute(&mut *tx)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
@@ -276,7 +304,7 @@ pub async fn login_student_token(
     let session_code = generate_session_code(&state.pool)
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
-    let trainee_label = format!("Trainee #{:03}", next_used);
+    let trainee_label: String = student_name.chars().take(64).collect();
 
     sqlx::query(
         "INSERT INTO sim_sessions (id, session_code, scenario_name, student_token_code, trainee_label, score_pct, status) VALUES (?, ?, ?, ?, ?, 0, 'In Progress')",
@@ -286,35 +314,38 @@ pub async fn login_student_token(
     .bind("Kick Detection Drill")
     .bind(&code)
     .bind(&trainee_label)
-    .execute(&state.pool)
+    .execute(&mut *tx)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let sim_config = load_latest_sim_config(&state.pool).await;
-    state.sessions.get_or_create(sim_session_id.clone(), sim_config);
-
     let auth_token = Uuid::new_v4().to_string();
-    let display_name = format!("{group_label} ({trainee_label})");
     let logged_in_at = Utc::now().to_rfc3339();
 
     sqlx::query(
         "INSERT INTO auth_sessions (token, student_token_id, sim_session_id, role, display_name, identifier) VALUES (?, ?, ?, 'student', ?, ?)",
     )
     .bind(&auth_token)
-    .bind(&token_id)
-    .bind(&sim_session_id)
-    .bind(&display_name)
     .bind(&code)
-    .execute(&state.pool)
+    .bind(&sim_session_id)
+    .bind(&student_name)
+    .bind(&code)
+    .execute(&mut *tx)
     .await
     .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    tx.commit()
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+
+    let sim_config = load_latest_sim_config(&state.pool).await;
+    state.sessions.get_or_create(sim_session_id.clone(), sim_config);
 
     Ok(Json(LoginResponse {
         auth_token,
         sim_session_id: Some(sim_session_id),
         session: AuthSessionDto {
             role: "student".to_string(),
-            display_name,
+            display_name: student_name,
             identifier: code,
             logged_in_at,
         },
