@@ -23,6 +23,7 @@ const MAX_LOGO_BYTES: usize = 2 * 1024 * 1024;
 pub struct CampusDto {
     pub id: String,
     pub name: String,
+    pub code: Option<String>,
     pub max_instructors: i32,
     pub instructor_count: i32,
     pub address: Option<String>,
@@ -44,6 +45,7 @@ pub struct InstructorDto {
 #[serde(rename_all = "camelCase")]
 pub struct CreateCampusRequest {
     pub name: String,
+    pub code: String,
     pub max_instructors: i32,
     pub address: Option<String>,
     pub phone: Option<String>,
@@ -53,6 +55,7 @@ pub struct CreateCampusRequest {
 #[serde(rename_all = "camelCase")]
 pub struct UpdateCampusRequest {
     pub name: Option<String>,
+    pub code: Option<String>,
     pub max_instructors: Option<i32>,
     pub address: Option<String>,
     pub phone: Option<String>,
@@ -115,6 +118,18 @@ fn validate_campus_name(raw: &str) -> Result<String, (StatusCode, Json<ApiError>
         ));
     }
     Ok(trimmed.to_string())
+}
+
+fn validate_campus_code(raw: &str) -> Result<String, (StatusCode, Json<ApiError>)> {
+    let code = raw.trim().to_uppercase();
+    let valid = (2..=3).contains(&code.len()) && code.chars().all(|c| c.is_ascii_uppercase());
+    if !valid {
+        return Err(json_error(
+            StatusCode::BAD_REQUEST,
+            "Campus code must be 2-3 letters.",
+        ));
+    }
+    Ok(code)
 }
 
 fn validate_max_instructors(value: i32) -> Result<(), (StatusCode, Json<ApiError>)> {
@@ -244,22 +259,24 @@ async fn fetch_campus(pool: &MySqlPool, id: &str) -> Result<Option<CampusDto>, s
     let row: Option<(
         String,
         String,
+        Option<String>,
         i32,
         i64,
         Option<String>,
         Option<String>,
         i64,
     )> = sqlx::query_as(
-        "SELECT c.id, c.name, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor'), c.address, c.phone, (c.logo_data IS NOT NULL) FROM campuses c WHERE c.id = ?",
+        "SELECT c.id, c.name, c.code, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor'), c.address, c.phone, (c.logo_data IS NOT NULL) FROM campuses c WHERE c.id = ?",
     )
     .bind(id)
     .fetch_optional(pool)
     .await?;
 
     Ok(row.map(
-        |(id, name, max_instructors, count, address, phone, has_logo)| CampusDto {
+        |(id, name, code, max_instructors, count, address, phone, has_logo)| CampusDto {
             id,
             name,
+            code,
             max_instructors,
             instructor_count: count as i32,
             address,
@@ -320,13 +337,14 @@ pub async fn list_campuses(
     let rows: Vec<(
         String,
         String,
+        Option<String>,
         i32,
         i64,
         Option<String>,
         Option<String>,
         i64,
     )> = sqlx::query_as(
-        "SELECT c.id, c.name, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor'), c.address, c.phone, (c.logo_data IS NOT NULL) FROM campuses c ORDER BY c.name ASC",
+        "SELECT c.id, c.name, c.code, c.max_instructors, (SELECT COUNT(*) FROM users u WHERE u.campus_id = c.id AND u.role_id = 'instructor'), c.address, c.phone, (c.logo_data IS NOT NULL) FROM campuses c ORDER BY c.name ASC",
     )
     .fetch_all(&state.pool)
     .await
@@ -335,9 +353,10 @@ pub async fn list_campuses(
     let items = rows
         .into_iter()
         .map(
-            |(id, name, max_instructors, count, address, phone, has_logo)| CampusDto {
+            |(id, name, code, max_instructors, count, address, phone, has_logo)| CampusDto {
                 id,
                 name,
+                code,
                 max_instructors,
                 instructor_count: count as i32,
                 address,
@@ -358,6 +377,7 @@ pub async fn create_campus(
     require_admin(&state, &headers).await?;
 
     let name = validate_campus_name(&payload.name)?;
+    let code = validate_campus_code(&payload.code)?;
     validate_max_instructors(payload.max_instructors)?;
     let address = normalize_address(payload.address)?;
     let phone = normalize_phone(payload.phone)?;
@@ -380,6 +400,18 @@ pub async fn create_campus(
         ));
     }
 
+    let duplicate_code: Option<(String,)> = sqlx::query_as("SELECT id FROM campuses WHERE code = ?")
+        .bind(&code)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    if duplicate_code.is_some() {
+        return Err(json_error(
+            StatusCode::CONFLICT,
+            "That campus code is already used.",
+        ));
+    }
+
     let existing_ids: Vec<(String,)> =
         sqlx::query_as("SELECT id FROM campuses ORDER BY id FOR UPDATE")
             .fetch_all(&mut *tx)
@@ -396,10 +428,11 @@ pub async fn create_campus(
     let id = format!("cmp-{:02}", max_number + 1);
 
     sqlx::query(
-        "INSERT INTO campuses (id, name, max_instructors, address, phone) VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO campuses (id, name, code, max_instructors, address, phone) VALUES (?, ?, ?, ?, ?, ?)",
     )
     .bind(&id)
     .bind(&name)
+    .bind(&code)
     .bind(payload.max_instructors)
     .bind(&address)
     .bind(&phone)
@@ -416,6 +449,7 @@ pub async fn create_campus(
         Json(CampusDto {
             id,
             name,
+            code: Some(code),
             max_instructors: payload.max_instructors,
             instructor_count: 0,
             address,
@@ -439,20 +473,25 @@ pub async fn update_campus(
         .await
         .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let existing: Option<(String, i32, Option<String>, Option<String>)> = sqlx::query_as(
-        "SELECT name, max_instructors, address, phone FROM campuses WHERE id = ? FOR UPDATE",
-    )
-    .bind(&id)
-    .fetch_optional(&mut *tx)
-    .await
-    .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
+    let existing: Option<(String, Option<String>, i32, Option<String>, Option<String>)> =
+        sqlx::query_as(
+            "SELECT name, code, max_instructors, address, phone FROM campuses WHERE id = ? FOR UPDATE",
+        )
+        .bind(&id)
+        .fetch_optional(&mut *tx)
+        .await
+        .map_err(|err| json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}")))?;
 
-    let (current_name, current_max, current_address, current_phone) = existing
+    let (current_name, current_code, current_max, current_address, current_phone) = existing
         .ok_or_else(|| json_error(StatusCode::NOT_FOUND, "Campus not found."))?;
 
     let next_name = match payload.name.as_deref() {
         Some(value) => validate_campus_name(value)?,
         None => current_name,
+    };
+    let next_code = match payload.code.as_deref() {
+        Some(value) => Some(validate_campus_code(value)?),
+        None => current_code,
     };
     let next_max = payload.max_instructors.unwrap_or(current_max);
     validate_max_instructors(next_max)?;
@@ -496,10 +535,29 @@ pub async fn update_campus(
         ));
     }
 
+    if let Some(ref next_code_value) = next_code {
+        let duplicate_code: Option<(String,)> =
+            sqlx::query_as("SELECT id FROM campuses WHERE code = ? AND id <> ?")
+                .bind(next_code_value)
+                .bind(&id)
+                .fetch_optional(&mut *tx)
+                .await
+                .map_err(|err| {
+                    json_error(StatusCode::INTERNAL_SERVER_ERROR, format!("Database error: {err}"))
+                })?;
+        if duplicate_code.is_some() {
+            return Err(json_error(
+                StatusCode::CONFLICT,
+                "That campus code is already used.",
+            ));
+        }
+    }
+
     sqlx::query(
-        "UPDATE campuses SET name = ?, max_instructors = ?, address = ?, phone = ? WHERE id = ?",
+        "UPDATE campuses SET name = ?, code = ?, max_instructors = ?, address = ?, phone = ? WHERE id = ?",
     )
     .bind(&next_name)
+    .bind(&next_code)
     .bind(next_max)
     .bind(&next_address)
     .bind(&next_phone)
