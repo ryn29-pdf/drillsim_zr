@@ -22,6 +22,7 @@ export interface ScenarioPreset {
 export interface CampusRecord {
   id: string;
   name: string;
+  code: string | null;
   maxInstructors: number;
   instructorCount: number;
   address: string | null;
@@ -139,10 +140,13 @@ export async function loginApi(username: string, password: string): Promise<Stor
   return result;
 }
 
-export async function loginStudentTokenApi(token: string): Promise<StoredAuth> {
+export async function loginStudentTokenApi(
+  token: string,
+  studentName: string
+): Promise<StoredAuth> {
   const result = await requestJson<StoredAuth>("/api/auth/student-token", {
     method: "POST",
-    body: JSON.stringify({ token }),
+    body: JSON.stringify({ token, studentName }),
   });
   saveStoredAuth(result);
   return result;
@@ -163,25 +167,31 @@ export function fetchTokensApi(): Promise<StudentTokenRecord[]> {
 }
 
 export function createTokenApi(
-  groupLabel: string,
+  campusId: string,
   allowedIp: string
 ): Promise<StudentTokenRecord> {
   return requestJson<StudentTokenRecord>("/api/tokens", {
     method: "POST",
-    body: JSON.stringify({ groupLabel, allowedIp }),
+    body: JSON.stringify({ campusId, allowedIp }),
   });
 }
 
-export function toggleTokenApi(id: string): Promise<StudentTokenRecord> {
-  return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(id)}/toggle`, {
+export function toggleTokenApi(code: string): Promise<StudentTokenRecord> {
+  return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(code)}/toggle`, {
     method: "PATCH",
   });
 }
 
-export function updateTokenIpApi(id: string, allowedIp: string): Promise<StudentTokenRecord> {
-  return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(id)}/ip`, {
+export function updateTokenIpApi(code: string, allowedIp: string): Promise<StudentTokenRecord> {
+  return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(code)}/ip`, {
     method: "PATCH",
     body: JSON.stringify({ allowedIp }),
+  });
+}
+
+export function doneTokenApi(code: string): Promise<StudentTokenRecord> {
+  return requestJson<StudentTokenRecord>(`/api/tokens/${encodeURIComponent(code)}/done`, {
+    method: "POST",
   });
 }
 
@@ -201,6 +211,7 @@ export function fetchMyCampusApi(): Promise<CampusRecord> {
 
 export function createCampusApi(payload: {
   name: string;
+  code: string;
   maxInstructors: number;
   address?: string;
   phone?: string;
@@ -215,6 +226,7 @@ export function updateCampusApi(
   id: string,
   payload: {
     name: string;
+    code: string;
     maxInstructors: number;
     address: string | null;
     phone: string | null;

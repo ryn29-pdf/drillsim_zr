@@ -8,10 +8,10 @@ export interface AuthSession {
 }
 
 export interface StudentTokenRecord {
-  id: string;
-  groupLabel: string;
   code: string;
-  usedCount: number;
+  campusId: string;
+  campusName: string;
+  studentNow: string | null;
   active: boolean;
   allowedIp: string;
   createdBy: string | null;
@@ -55,44 +55,7 @@ export interface KpiSnapshot {
   secondary: [KpiMetric, KpiMetric];
 }
 
-export const DEFAULT_TOKENS: StudentTokenRecord[] = [
-  {
-    id: "tok-1",
-    groupLabel: "RIG-A1",
-    code: "DSZR-2026-A104",
-    usedCount: 18,
-    active: true,
-    allowedIp: "127.0.0.1",
-    createdBy: null,
-  },
-  {
-    id: "tok-2",
-    groupLabel: "RIG-B2",
-    code: "DSZR-2026-B208",
-    usedCount: 12,
-    active: true,
-    allowedIp: "127.0.0.1",
-    createdBy: null,
-  },
-  {
-    id: "tok-3",
-    groupLabel: "KICK-04",
-    code: "DSZR-2026-K412",
-    usedCount: 9,
-    active: true,
-    allowedIp: "127.0.0.1",
-    createdBy: null,
-  },
-  {
-    id: "tok-4",
-    groupLabel: "BOP-09",
-    code: "DSZR-2026-P901",
-    usedCount: 0,
-    active: false,
-    allowedIp: "127.0.0.1",
-    createdBy: null,
-  },
-];
+export const DEFAULT_TOKENS: StudentTokenRecord[] = [];
 
 export const KPI_BY_PERIOD: Record<DashboardPeriod, KpiSnapshot> = {
   week: {
@@ -319,7 +282,11 @@ export function loadTokens(): StudentTokenRecord[] {
     const parsed = JSON.parse(raw) as StudentTokenRecord[];
     if (Array.isArray(parsed) && parsed.length > 0) {
       return parsed.map((item) => ({
-        ...item,
+        code: typeof item.code === "string" ? item.code : "",
+        campusId: typeof item.campusId === "string" ? item.campusId : "",
+        campusName: typeof item.campusName === "string" ? item.campusName : "",
+        studentNow: typeof item.studentNow === "string" ? item.studentNow : null,
+        active: Boolean(item.active),
         allowedIp: typeof item.allowedIp === "string" ? item.allowedIp : "127.0.0.1",
         createdBy: typeof item.createdBy === "string" ? item.createdBy : null,
       }));
