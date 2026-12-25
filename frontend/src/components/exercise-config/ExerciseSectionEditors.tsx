@@ -19,6 +19,7 @@ import type {
   WellProfileType,
 } from "./exerciseConfigTypes";
 import { calcPumpOutputBblStk, type ExerciseComputedMetrics } from "./exerciseConfigMath";
+import { WellboreDiagramPanel } from "./WellboreDiagramPanel";
 
 interface ExerciseSectionEditorsProps {
   section: Exclude<ExerciseSectionId, "rig">;
@@ -155,7 +156,9 @@ export const ExerciseSectionEditors: React.FC<ExerciseSectionEditorsProps> = ({
           <MetricChip label="MAASP" value={`${Math.round(metrics.maaspPsi)} psi`} />
         </div>
 
-        <div className="excfg-subtabs" role="tablist" aria-label="Wellbore sub-sections">
+        <div className="excfg-wb-layout">
+          <div className="excfg-wb-form-col">
+            <div className="excfg-subtabs" role="tablist" aria-label="Wellbore sub-sections">
           <button
             type="button"
             id="excfg-wb-tab-profile"
@@ -431,6 +434,12 @@ export const ExerciseSectionEditors: React.FC<ExerciseSectionEditorsProps> = ({
             )}
           </div>
         )}
+          </div>
+
+          <div className="excfg-wb-viz-col">
+            <WellboreDiagramPanel config={config} metrics={metrics} />
+          </div>
+        </div>
       </div>
     );
   }
