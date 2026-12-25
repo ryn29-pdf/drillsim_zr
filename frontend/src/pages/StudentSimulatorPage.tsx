@@ -86,7 +86,7 @@ const STUDENT_MODULES: StudentModuleItem[] = [
   },
   {
     id: "mud-pump-tank-line-up",
-    label: "Mud Pump and Tank Line Up",
+    label: "Mud Pump & Tank Line Up",
     icon: "/icons/student/mud-pump-tank-line-up.png",
     subtitle: "Mud pump stroke rate (SPM), standpipe pressure, tank line up, and circulation system.",
   },
