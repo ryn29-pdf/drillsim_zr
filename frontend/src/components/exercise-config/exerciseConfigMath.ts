@@ -502,7 +502,6 @@ export function computeWellTrajectory(config: ExerciseConfigData): WellTrajector
   const buildArcLen = bur > 0 ? (tangentAngleDeg / bur) * 100 : 0;
   const buildRadiusFt = bur > 0 ? (180 / Math.PI) * (100 / bur) : 0;
   const thetaRad = (tangentAngleDeg * Math.PI) / 180;
-  const eobMdFt = profile === "Straight" ? 0 : Math.min(md, kop + buildArcLen);
   const fullEobMd = kop + buildArcLen;
   const dropArcMax = dropRate > 0 ? ((tangentAngleDeg - dropAngleDeg) / dropRate) * 100 : 0;
   const dropRadiusFt = dropRate > 0 ? (180 / Math.PI) * (100 / dropRate) : 0;
