@@ -1,4 +1,5 @@
 import React, { useState } from "react";
+import { createPortal } from "react-dom";
 import type { ExerciseConfigData } from "./exerciseConfigTypes";
 import type { ExerciseComputedMetrics } from "./exerciseConfigMath";
 
@@ -102,7 +103,7 @@ export const PreRecordedDataModal: React.FC<PreRecordedDataModalProps> = ({
     window.setTimeout(() => setCopied(false), 1800);
   }
 
-  return (
+  return createPortal(
     <div
       className="excfg-modal-backdrop"
       role="dialog"
@@ -243,6 +244,7 @@ export const PreRecordedDataModal: React.FC<PreRecordedDataModalProps> = ({
           </button>
         </div>
       </div>
-    </div>
+    </div>,
+    document.body
   );
 };
