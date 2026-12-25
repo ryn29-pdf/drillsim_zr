@@ -21,16 +21,32 @@ type StudentModuleId =
   | "standpipe-and-choke-manifolds"
   | "remote-choke"
   | "surface-bop-control"
-  | "data"
+  | "trip-and-strip-tank"
   | "mud-pump-tank-line-up"
+  | "down-hole-graphics"
+  | "drilling-and-tripping-data"
+  | "chart-recorder"
   | "accumulator";
+
+type PlaceholderModuleId =
+  | "trip-and-strip-tank"
+  | "down-hole-graphics"
+  | "drilling-and-tripping-data";
 
 interface StudentModuleItem {
   id: StudentModuleId;
   label: string;
   icon: string;
   subtitle?: string;
+  /** Kept mounted but not shown in the menubar. */
+  hiddenFromNav?: boolean;
 }
+
+const PLACEHOLDER_MODULE_IDS: readonly PlaceholderModuleId[] = [
+  "trip-and-strip-tank",
+  "down-hole-graphics",
+  "drilling-and-tripping-data",
+];
 
 const STUDENT_MODULES: StudentModuleItem[] = [
   {
@@ -63,24 +79,45 @@ const STUDENT_MODULES: StudentModuleItem[] = [
     subtitle: "Surface BOP control with annular preventer, pipe rams, blind/shear rams, and kill/choke valves.",
   },
   {
-    id: "data",
-    label: "Data",
-    icon: "/icons/student/data.png",
-    subtitle: "Real-time drilling telemetry, pit volume, and well control parameters.",
+    id: "trip-and-strip-tank",
+    label: "Trip and Strip Tank",
+    icon: "/icons/student/trip-and-strip-tank.svg",
+    subtitle: "Trip tank and strip tank volumes, fill/dump line up, and pump controls.",
   },
   {
     id: "mud-pump-tank-line-up",
-    label: "Mud Pump & Tank Line Up",
+    label: "Mud Pump and Tank Line Up",
     icon: "/icons/student/mud-pump-tank-line-up.png",
     subtitle: "Mud pump stroke rate (SPM), standpipe pressure, tank line up, and circulation system.",
+  },
+  {
+    id: "down-hole-graphics",
+    label: "Down Hole Graphics",
+    icon: "/icons/student/down-hole-graphics.svg",
+    subtitle: "Wellbore schematic with drill string, bit position, casing shoe, and influx tracking.",
+  },
+  {
+    id: "drilling-and-tripping-data",
+    label: "Drilling and Tripping Data",
+    icon: "/icons/student/drilling-and-tripping-data.svg",
+    subtitle: "Drilling parameters and tripping records: depth, stands, displacement, and trip sheet.",
+  },
+  {
+    id: "chart-recorder",
+    label: "Chart Recorder",
+    icon: "/icons/student/chart-recorder.png",
+    subtitle: "Real-time drilling telemetry, pit volume, and well control parameters.",
   },
   {
     id: "accumulator",
     label: "Accumulator",
     icon: "/icons/student/accumulator.png",
     subtitle: "Hydraulic accumulator bottle bank, manifold, and annular pressures.",
+    hiddenFromNav: true,
   },
 ];
+
+const NAV_MODULES = STUDENT_MODULES.filter((mod) => !mod.hiddenFromNav);
 
 interface StudentSimulatorPageProps {
   sessionId: string | null;
@@ -202,7 +239,7 @@ export function StudentSimulatorPage({
     <div className={`sim-shell${isConsoleModule ? " sim-shell--console" : ""}`}>
       <header className="sim-topbar">
         <div className="sim-nav-rail" role="tablist" aria-label="Simulator modules">
-          {STUDENT_MODULES.map((mod, index) => {
+          {NAV_MODULES.map((mod, index) => {
             const isSelected = mod.id === activeModule;
             return (
               <div key={mod.id} className="sim-nav-slot">
@@ -347,12 +384,39 @@ export function StudentSimulatorPage({
             <MudPumpTankLineUpConsole />
           </div>
 
+          {PLACEHOLDER_MODULE_IDS.map((placeholderId) => {
+            const mod = STUDENT_MODULES.find((item) => item.id === placeholderId);
+            if (!mod) return null;
+            return (
+              <div
+                key={placeholderId}
+                id={`sim-pane-${placeholderId}`}
+                className="sim-tab-pane"
+                hidden={activeModule !== placeholderId}
+              >
+                <section className="sim-module-card" aria-labelledby={`sim-heading-${placeholderId}`}>
+                  <span className="sim-module-badge" aria-hidden="true">
+                    <img src={mod.icon} alt="" className="sim-module-badge-icon" />
+                  </span>
+                  <h2 id={`sim-heading-${placeholderId}`} className="sim-module-heading">
+                    {mod.label}
+                  </h2>
+                  <p className="sim-module-subtitle">{mod.subtitle}</p>
+                  <span className="sim-module-status">
+                    <span className="sim-status-dot" aria-hidden="true" />
+                    Segera hadir
+                  </span>
+                </section>
+              </div>
+            );
+          })}
+
           <div
-            id="sim-pane-data"
+            id="sim-pane-chart-recorder"
             className="sim-tab-pane"
-            hidden={activeModule !== "data"}
+            hidden={activeModule !== "chart-recorder"}
           >
-            <section className="sim-module-card sim-module-card--console" aria-label="Data">
+            <section className="sim-module-card sim-module-card--console" aria-label="Chart Recorder">
               {error && (
                 <div className="sim-alarm-banner sim-alarm--critical" role="alert">
                   <span>{error}</span>
