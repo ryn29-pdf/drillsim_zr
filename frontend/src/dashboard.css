@@ -3185,7 +3185,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: flex-end;
+  justify-content: space-between;
   gap: 12px;
   padding-top: 6px;
 }
@@ -4275,7 +4275,7 @@
 }
 
 .excfg-table-input.is-wide {
-  width: 165px;
+  width: 210px;
 }
 
 .excfg-table-input.is-sm {
@@ -4398,6 +4398,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 12px;
+  flex-shrink: 0;
   border-bottom: 1px solid rgba(255, 255, 255, 0.08);
 }
 
