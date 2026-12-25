@@ -802,8 +802,9 @@ export const WellboreDiagramPanel: React.FC<WellboreDiagramPanelProps> = ({
                     strokeWidth="1.2"
                   />
                   <text
-                    x={Math.min(plotRight - 54, toPlotX(traj.keyPoints.eob.vs) + 7)}
-                    y={toPlotY(traj.keyPoints.eob.tvd) + 12}
+                    x={Math.max(plotLeft + 6, toPlotX(traj.keyPoints.eob.vs) - 8)}
+                    y={toPlotY(traj.keyPoints.eob.tvd) - 7}
+                    textAnchor={toPlotX(traj.keyPoints.eob.vs) > plotLeft + 64 ? "end" : "start"}
                     fill="#38bdf8"
                     fontSize="8.6"
                     fontWeight="700"
@@ -832,8 +833,13 @@ export const WellboreDiagramPanel: React.FC<WellboreDiagramPanelProps> = ({
                   strokeWidth="1.2"
                 />
                 <text
-                  x={Math.min(plotRight - 58, Math.max(plotLeft + 8, toPlotX(traj.keyPoints.td.vs) - 48))}
-                  y={Math.max(plotTop + 14, toPlotY(traj.keyPoints.td.tvd) - 9)}
+                  x={
+                    toPlotX(traj.keyPoints.td.vs) > plotRight - 64
+                      ? toPlotX(traj.keyPoints.td.vs) - 8
+                      : toPlotX(traj.keyPoints.td.vs) + 8
+                  }
+                  y={Math.min(plotBot - 6, toPlotY(traj.keyPoints.td.tvd) + 4)}
+                  textAnchor={toPlotX(traj.keyPoints.td.vs) > plotRight - 64 ? "end" : "start"}
                   fill="#fb923c"
                   fontSize="8.8"
                   fontWeight="700"
