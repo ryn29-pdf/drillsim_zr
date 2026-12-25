@@ -449,3 +449,211 @@ export function validateExerciseConfig(config: ExerciseConfigData): {
 
   return { errors, warnings };
 }
+
+export type TrajectorySegment = "vertical" | "build" | "tangent" | "drop" | "hold";
+
+export interface TrajectoryPoint {
+  md: number;
+  tvd: number;
+  vs: number;
+  incDeg: number;
+  segment: TrajectorySegment;
+}
+
+export interface WellTrajectoryResult {
+  points: TrajectoryPoint[];
+  buildRadiusFt: number;
+  eobMdFt: number;
+  slantLengthFt: number;
+  maxMdFt: number;
+  maxTvdFt: number;
+  maxVsFt: number;
+  keyPoints: {
+    bop?: TrajectoryPoint;
+    kop?: TrajectoryPoint;
+    shoe: TrajectoryPoint;
+    linerTop?: TrajectoryPoint;
+    linerShoe?: TrajectoryPoint;
+    eob?: TrajectoryPoint;
+    td: TrajectoryPoint;
+  };
+}
+
+/**
+ * Computes exact circular-arc Build & Hold and S-Type trajectory matching
+ * DS3 Ch. 7 (pp. 22, 24, 95) and DrillSIM-20 directional geometry.
+ */
+export function computeWellTrajectory(config: ExerciseConfigData): WellTrajectoryResult {
+  const isSubsea = config.rigType === "Semi-Submersible";
+  const profile = config.wellbore.profileType;
+  const md = Math.max(100, toNum(config.wellbore.mdFt, 1000));
+  const kop = profile === "Straight" ? md : Math.min(md, Math.max(0, toNum(config.wellbore.kopFt)));
+  const bur = profile === "Straight" ? 0 : Math.max(0, toNum(config.wellbore.buildRateDegPer100Ft));
+  const tangentAngleDeg =
+    profile === "Straight" ? 0 : Math.min(90, Math.max(0, toNum(config.wellbore.tangentAngleDeg)));
+  const tangentLen = profile === "S-Type" ? Math.max(0, toNum(config.wellbore.tangentLengthFt)) : 0;
+  const dropRate =
+    profile === "S-Type" ? Math.max(0, toNum(config.wellbore.dropOffRateDegPer100Ft)) : 0;
+  const dropAngleDeg =
+    profile === "S-Type"
+      ? Math.min(tangentAngleDeg, Math.max(0, toNum(config.wellbore.dropAngleDeg)))
+      : tangentAngleDeg;
+
+  const buildArcLen = bur > 0 ? (tangentAngleDeg / bur) * 100 : 0;
+  const buildRadiusFt = bur > 0 ? (180 / Math.PI) * (100 / bur) : 0;
+  const thetaRad = (tangentAngleDeg * Math.PI) / 180;
+  const eobMdFt = profile === "Straight" ? 0 : Math.min(md, kop + buildArcLen);
+  const fullEobMd = kop + buildArcLen;
+  const dropArcMax = dropRate > 0 ? ((tangentAngleDeg - dropAngleDeg) / dropRate) * 100 : 0;
+  const dropRadiusFt = dropRate > 0 ? (180 / Math.PI) * (100 / dropRate) : 0;
+
+  const manualTvd = Math.max(0, toNum(config.wellbore.tvdFt, md));
+  const straightTvdScale = !config.wellbore.autoCalcTvd && md > 0 ? manualTvd / md : 1;
+
+  function sampleAtMd(rawMd: number): TrajectoryPoint {
+    const s = Math.min(md, Math.max(0, rawMd));
+    if (profile === "Straight" || buildRadiusFt <= 0 || tangentAngleDeg <= 0) {
+      return {
+        md: s,
+        tvd: Math.max(0, s * straightTvdScale),
+        vs: 0,
+        incDeg: 0,
+        segment: "vertical",
+      };
+    }
+
+    if (s <= kop) {
+      return { md: s, tvd: s, vs: 0, incDeg: 0, segment: "vertical" };
+    }
+
+    if (s <= fullEobMd) {
+      const arc = s - kop;
+      const alpha = arc / buildRadiusFt;
+      return {
+        md: s,
+        tvd: kop + buildRadiusFt * Math.sin(alpha),
+        vs: buildRadiusFt * (1 - Math.cos(alpha)),
+        incDeg: (alpha * 180) / Math.PI,
+        segment: "build",
+      };
+    }
+
+    let tvd = kop + buildRadiusFt * Math.sin(thetaRad);
+    let vs = buildRadiusFt * (1 - Math.cos(thetaRad));
+    const remAfterBuild = s - fullEobMd;
+
+    if (profile === "S-Type" && dropRadiusFt > 0 && dropArcMax > 0) {
+      const tanPart = Math.min(remAfterBuild, tangentLen);
+      tvd += tanPart * Math.cos(thetaRad);
+      vs += tanPart * Math.sin(thetaRad);
+      if (remAfterBuild <= tangentLen) {
+        return {
+          md: s,
+          tvd,
+          vs,
+          incDeg: tangentAngleDeg,
+          segment: "tangent",
+        };
+      }
+
+      const remAfterTan = remAfterBuild - tangentLen;
+      const dropPart = Math.min(remAfterTan, dropArcMax);
+      const alphaEnd = thetaRad - dropPart / dropRadiusFt;
+      tvd += dropRadiusFt * (Math.sin(thetaRad) - Math.sin(alphaEnd));
+      vs += dropRadiusFt * (Math.cos(alphaEnd) - Math.cos(thetaRad));
+
+      if (remAfterTan <= dropArcMax) {
+        return {
+          md: s,
+          tvd,
+          vs,
+          incDeg: (alphaEnd * 180) / Math.PI,
+          segment: "drop",
+        };
+      }
+
+      const holdPart = remAfterTan - dropArcMax;
+      tvd += holdPart * Math.cos(alphaEnd);
+      vs += holdPart * Math.sin(alphaEnd);
+      return {
+        md: s,
+        tvd,
+        vs,
+        incDeg: (alphaEnd * 180) / Math.PI,
+        segment: "hold",
+      };
+    }
+
+    // Build & Hold tangent section
+    tvd += remAfterBuild * Math.cos(thetaRad);
+    vs += remAfterBuild * Math.sin(thetaRad);
+    return {
+      md: s,
+      tvd,
+      vs,
+      incDeg: tangentAngleDeg,
+      segment: "tangent",
+    };
+  }
+
+  const mudlineDepth = Math.max(0, toNum(config.rkbToSeabedFt));
+  const shoeMd = Math.min(md, Math.max(0, toNum(config.wellbore.casing.shoeMdFt)));
+  const linerEnabled = config.wellbore.liner.enabled;
+  const linerTopMd = Math.min(md, Math.max(0, toNum(config.wellbore.liner.topMdFt)));
+  const linerShoeMd = Math.min(md, Math.max(linerTopMd, toNum(config.wellbore.liner.shoeMdFt)));
+
+  const mdSamples = new Set<number>();
+  const numSteps = 60;
+  for (let i = 0; i <= numSteps; i++) {
+    mdSamples.add((md * i) / numSteps);
+  }
+  mdSamples.add(0);
+  mdSamples.add(md);
+  mdSamples.add(shoeMd);
+  if (isSubsea && mudlineDepth > 0 && mudlineDepth <= md) mdSamples.add(mudlineDepth);
+  if (profile !== "Straight" && kop > 0 && kop <= md) mdSamples.add(kop);
+  if (profile !== "Straight" && fullEobMd > kop && fullEobMd <= md) mdSamples.add(fullEobMd);
+  if (profile === "S-Type" && fullEobMd + tangentLen <= md) mdSamples.add(fullEobMd + tangentLen);
+  if (profile === "S-Type" && fullEobMd + tangentLen + dropArcMax <= md) {
+    mdSamples.add(fullEobMd + tangentLen + dropArcMax);
+  }
+  if (linerEnabled) {
+    mdSamples.add(linerTopMd);
+    mdSamples.add(linerShoeMd);
+  }
+
+  const sortedMds = Array.from(mdSamples).sort((a, b) => a - b);
+  const points = sortedMds.map((s) => sampleAtMd(s));
+  const td = points[points.length - 1] ?? {
+    md,
+    tvd: md,
+    vs: 0,
+    incDeg: 0,
+    segment: "vertical" as TrajectorySegment,
+  };
+
+  const maxTvdFt = Math.max(100, ...points.map((p) => p.tvd));
+  const maxVsFt = Math.max(0, ...points.map((p) => p.vs));
+  const slantLengthFt =
+    profile === "Straight" ? 0 : Math.max(0, md - Math.min(md, fullEobMd));
+
+  return {
+    points,
+    buildRadiusFt,
+    eobMdFt: fullEobMd <= md ? fullEobMd : md,
+    slantLengthFt,
+    maxMdFt: md,
+    maxTvdFt,
+    maxVsFt,
+    keyPoints: {
+      bop: isSubsea && mudlineDepth > 0 ? sampleAtMd(mudlineDepth) : undefined,
+      kop: profile !== "Straight" && kop > 0 ? sampleAtMd(kop) : undefined,
+      shoe: sampleAtMd(shoeMd),
+      linerTop: linerEnabled ? sampleAtMd(linerTopMd) : undefined,
+      linerShoe: linerEnabled ? sampleAtMd(linerShoeMd) : undefined,
+      eob: profile !== "Straight" && buildArcLen > 0 && fullEobMd <= md ? sampleAtMd(fullEobMd) : undefined,
+      td,
+    },
+  };
+}
+
