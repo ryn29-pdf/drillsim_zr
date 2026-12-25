@@ -1633,6 +1633,28 @@ export const RigSelectionView: React.FC<RigSelectionViewProps> = ({
 
         {/* Bottom Action Bar */}
         <footer className="rigsel-footer">
+          <button
+            type="button"
+            id="rigsel-back-menu-btn"
+            className="dash-btn-secondary"
+            onClick={onBackToMenu}
+          >
+            <svg
+              width="15"
+              height="15"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              strokeWidth="2.1"
+              strokeLinecap="round"
+              strokeLinejoin="round"
+              aria-hidden="true"
+            >
+              <polyline points="15 18 9 12 15 6" />
+            </svg>
+            <span>Back to Menu</span>
+          </button>
+
           <div className="rigsel-footer-right">
             <button
               type="button"
