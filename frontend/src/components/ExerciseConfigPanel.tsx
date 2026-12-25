@@ -1,91 +1,28 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { FeedbackModal } from "./FeedbackModal";
-import {
-  RigSelectionView,
-  type LineUnitOption,
-  type RigSelectionFields,
-  type RigTypeOption,
-} from "./RigSelectionView";
+import { RigSelectionView, type RigSelectionFields } from "./RigSelectionView";
 import { fetchExerciseConfigApi, saveExerciseConfigApi } from "../services/api";
+import {
+  BUILT_IN_PRESETS,
+  DEFAULT_EXERCISE_CONFIG,
+  DEFAULT_RIG_SELECTION,
+  normalizeExerciseConfig,
+  syncLegacyFields,
+  type ExerciseConfigData,
+  type ExerciseSectionId,
+  type ExerciseSnapshotRecord,
+  type UnitSystemOption,
+} from "./exercise-config/exerciseConfigTypes";
+import {
+  computeExerciseMetrics,
+  validateExerciseConfig,
+} from "./exercise-config/exerciseConfigMath";
+import { ExerciseSectionEditors } from "./exercise-config/ExerciseSectionEditors";
+import { PreRecordedDataModal } from "./exercise-config/PreRecordedDataModal";
 
-export type ExerciseSectionId =
-  | "rig"
-  | "wellbore"
-  | "tubulars"
-  | "formation"
-  | "fluid"
-  | "equipment";
-
-export interface ExerciseConfigData extends RigSelectionFields {
-  rigClass: string;
-  bopRatingPsi: string;
-  derrickCapacityKlbs: string;
-  tvdFt: string;
-  mdFt: string;
-  casingShoeFt: string;
-  openHoleIn: string;
-  drillPipeOdIn: string;
-  hwdpLengthFt: string;
-  drillCollarOdIn: string;
-  bhaLengthFt: string;
-  porePressurePpg: string;
-  fractureGradientPpg: string;
-  influxType: "Gas Kick" | "Oil Influx" | "Saltwater";
-  kickIntensityPsi: string;
-  mudWeightPpg: string;
-  plasticViscosityCp: string;
-  yieldPoint: string;
-  activePitBbl: string;
-  pump1OutputBbl: string;
-  pump2OutputBbl: string;
-  chokeLineFrictionPsi: string;
-  accumulatorPsi: string;
-}
-
+export type { ExerciseSectionId, ExerciseConfigData };
 export const EXERCISE_CONFIG_STORAGE_KEY = "drillsim_zr_exercise_config_v2";
-
-const DEFAULT_RIG_SELECTION: RigSelectionFields = {
-  rigType: "",
-  kelly: "-",
-  drillingBop: "Fitted",
-  drillStringCompensator: "Not Available",
-  cementingEquipment: "Not Fitted",
-  chokeKillLineId: "3.00",
-  chokeKillLineUnit: "in",
-  chokeLineFrictionFactor: "1.00",
-  killLineFrictionFactor: "",
-  flowNippleId: "13.62",
-  flowNippleUnit: "in",
-  airGapFt: "30.00",
-  flowlineToGroundFt: "25.00",
-};
-
-const DEFAULT_EXERCISE_CONFIG: ExerciseConfigData = {
-  ...DEFAULT_RIG_SELECTION,
-  rigClass: "PDSI #08.1 / H40D-M",
-  bopRatingPsi: "10,000 psi",
-  derrickCapacityKlbs: "750 klbs",
-  tvdFt: "10200",
-  mdFt: "10450",
-  casingShoeFt: "7800",
-  openHoleIn: "8.5",
-  drillPipeOdIn: "5.0",
-  hwdpLengthFt: "900",
-  drillCollarOdIn: "6.5",
-  bhaLengthFt: "620",
-  porePressurePpg: "11.2",
-  fractureGradientPpg: "14.8",
-  influxType: "Gas Kick",
-  kickIntensityPsi: "350",
-  mudWeightPpg: "11.6",
-  plasticViscosityCp: "18",
-  yieldPoint: "14",
-  activePitBbl: "650",
-  pump1OutputBbl: "0.119",
-  pump2OutputBbl: "0.119",
-  chokeLineFrictionPsi: "180",
-  accumulatorPsi: "3000",
-};
+const SNAPSHOTS_STORAGE_KEY = "drillsim_zr_exercise_snapshots_v1";
 
 interface ExerciseSectionMeta {
   id: ExerciseSectionId;
@@ -99,53 +36,39 @@ const EXERCISE_SECTIONS: ExerciseSectionMeta[] = [
     id: "rig",
     step: "01",
     title: "Rig Selection",
-    subtitle: "Choose the rig type and specification.",
+    subtitle: "Rig type, Kelly/Top Drive, subsea depths, and traveling weight.",
   },
   {
     id: "wellbore",
     step: "02",
     title: "Wellbore Geometry",
-    subtitle: "Define well profile (MD, TVD, Inclination, etc).",
+    subtitle: "Straight / directional profile, casing, liner, and perforations.",
   },
   {
     id: "tubulars",
     step: "03",
-    title: "Tubulars",
-    subtitle: "Configure tubulars (DP, HWDP, BHA, etc).",
+    title: "Tubulars & BHA",
+    subtitle: "Drillstring, tubing/casing mode, float valve, and bit nozzles.",
   },
   {
     id: "formation",
     step: "04",
-    title: "Formation Data",
-    subtitle: "Set formation layers and pressure data.",
+    title: "Formation, Kick & Failures",
+    subtitle: "10-layer geology, shoe LOT, kick scenario, failures, and rules.",
   },
   {
     id: "fluid",
     step: "05",
     title: "Fluid / Mud System",
-    subtitle: "Configure mud properties and system.",
+    subtitle: "Active/reserve tanks, rheology, solids, SCV, and surface lines.",
   },
   {
     id: "equipment",
     step: "06",
-    title: "Rig Equipment",
-    subtitle: "Set up rig equipment and operating limits.",
+    title: "Rig Equipment & Safety",
+    subtitle: "Mud pumps, BOP & accumulator sizing, hoisting, and initial line-up.",
   },
 ];
-
-function normalizeRigType(val: unknown): RigTypeOption | "" {
-  if (val === "Land Rig or Platform") return "Land Rig or Platform";
-  if (val === "Semi-Submersible") return "Semi-Submersible";
-  if (val === "Platform Workover" || val === "Jack-Up Rig" || val === "Offshore Jack-Up") {
-    return "Platform Workover";
-  }
-  if (val === "Land Workover") return "Land Workover";
-  return "";
-}
-
-function normalizeUnit(val: unknown): LineUnitOption {
-  return val === "mm" ? "mm" : "in";
-}
 
 function loadExerciseConfig(): ExerciseConfigData {
   try {
@@ -153,20 +76,13 @@ function loadExerciseConfig(): ExerciseConfigData {
       window.sessionStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY) ??
       window.localStorage.getItem(EXERCISE_CONFIG_STORAGE_KEY);
     if (!raw) return DEFAULT_EXERCISE_CONFIG;
-    const parsed = JSON.parse(raw) as Partial<ExerciseConfigData>;
-    return {
-      ...DEFAULT_EXERCISE_CONFIG,
-      ...parsed,
-      rigType: normalizeRigType(parsed.rigType),
-      chokeKillLineUnit: normalizeUnit(parsed.chokeKillLineUnit),
-      flowNippleUnit: normalizeUnit(parsed.flowNippleUnit),
-    };
+    return normalizeExerciseConfig(JSON.parse(raw) as Partial<ExerciseConfigData>);
   } catch {
     return DEFAULT_EXERCISE_CONFIG;
   }
 }
 
-function saveExerciseConfig(config: ExerciseConfigData): void {
+function saveExerciseConfigLocal(config: ExerciseConfigData): void {
   const serialized = JSON.stringify(config);
   try {
     window.sessionStorage.setItem(EXERCISE_CONFIG_STORAGE_KEY, serialized);
@@ -177,6 +93,25 @@ function saveExerciseConfig(config: ExerciseConfigData): void {
     window.localStorage.setItem(EXERCISE_CONFIG_STORAGE_KEY, serialized);
   } catch {
     // Ignore localStorage write failures
+  }
+}
+
+function loadSnapshots(): ExerciseSnapshotRecord[] {
+  try {
+    const raw = window.localStorage.getItem(SNAPSHOTS_STORAGE_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw);
+    return Array.isArray(parsed) ? (parsed as ExerciseSnapshotRecord[]) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveSnapshots(items: ExerciseSnapshotRecord[]): void {
+  try {
+    window.localStorage.setItem(SNAPSHOTS_STORAGE_KEY, JSON.stringify(items));
+  } catch {
+    // Ignore storage write failures
   }
 }
 
@@ -257,32 +192,30 @@ interface ExerciseConfigPanelProps {
   onExit?: () => void;
 }
 
-/** Exercise Configuration Menu workspace with 6 engineering modules. */
+/** Combined DrillSIM-20 + DS3 Exercise Configuration Menu with 6 engineering modules. */
 export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
   const [config, setConfig] = useState<ExerciseConfigData>(() => loadExerciseConfig());
+  const [snapshots, setSnapshots] = useState<ExerciseSnapshotRecord[]>(() => loadSnapshots());
   const [activeSection, setActiveSection] = useState<ExerciseSectionId | null>(null);
   const [sectionDir, setSectionDir] = useState<"forward" | "backward">("forward");
   const [isSaving, setIsSaving] = useState(false);
+  const [sheetOpen, setSheetOpen] = useState(false);
   const [modalState, setModalState] = useState<{
     kind: "error" | "success";
     title: string;
     message: string;
   } | null>(null);
 
+  const fileInputRef = useRef<HTMLInputElement>(null);
+
   useEffect(() => {
     let cancelled = false;
     fetchExerciseConfigApi<Partial<ExerciseConfigData>>()
       .then((remote) => {
         if (cancelled || !remote) return;
-        const merged: ExerciseConfigData = {
-          ...DEFAULT_EXERCISE_CONFIG,
-          ...remote,
-          rigType: normalizeRigType(remote.rigType),
-          chokeKillLineUnit: normalizeUnit(remote.chokeKillLineUnit),
-          flowNippleUnit: normalizeUnit(remote.flowNippleUnit),
-        };
+        const merged = normalizeExerciseConfig(remote);
         setConfig(merged);
-        saveExerciseConfig(merged);
+        saveExerciseConfigLocal(merged);
       })
       .catch(() => {
         // Keep cached configuration if backend is unavailable
@@ -292,14 +225,14 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
     };
   }, []);
 
-  function updateField<K extends keyof ExerciseConfigData>(
-    key: K,
-    value: ExerciseConfigData[K]
-  ) {
+  const metrics = useMemo(() => computeExerciseMetrics(config), [config]);
+  const validation = useMemo(() => validateExerciseConfig(config), [config]);
+
+  function applyConfigUpdate(updater: (prev: ExerciseConfigData) => ExerciseConfigData) {
     setConfig((prev) => {
-      const next = { ...prev, [key]: value };
-      saveExerciseConfig(next);
-      return next;
+      const updated = syncLegacyFields(updater(prev));
+      saveExerciseConfigLocal(updated);
+      return updated;
     });
   }
 
@@ -307,9 +240,17 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
     key: K,
     value: RigSelectionFields[K]
   ) {
-    setConfig((prev) => {
-      const next: ExerciseConfigData = { ...prev, [key]: value };
-      saveExerciseConfig(next);
+    applyConfigUpdate((prev) => {
+      const next = { ...prev, [key]: value };
+      if (key === "rigType" && value === "Semi-Submersible") {
+        next.equipment = {
+          ...next.equipment,
+          pumps: {
+            ...next.equipment.pumps,
+            mp3: { ...next.equipment.pumps.mp3, enabled: true },
+          },
+        };
+      }
       return next;
     });
   }
@@ -340,38 +281,180 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
   }
 
   function handleResetRigSelection() {
-    setConfig((prev) => {
-      const next = { ...prev, ...DEFAULT_RIG_SELECTION };
-      saveExerciseConfig(next);
-      return next;
+    applyConfigUpdate((prev) => ({ ...prev, ...DEFAULT_RIG_SELECTION }));
+  }
+
+  function handleLoadPresetOrSnapshot(id: string) {
+    const builtIn = BUILT_IN_PRESETS.find((p) => p.id === id);
+    if (builtIn) {
+      const cloned = normalizeExerciseConfig(builtIn.config);
+      cloned.status = "draft";
+      cloned.submittedAt = null;
+      setConfig(cloned);
+      saveExerciseConfigLocal(cloned);
+      return;
+    }
+    const snap = snapshots.find((s) => s.id === id);
+    if (snap) {
+      const cloned = normalizeExerciseConfig(snap.config);
+      setConfig(cloned);
+      saveExerciseConfigLocal(cloned);
+    }
+  }
+
+  function handleSaveSnapshot() {
+    const snap: ExerciseSnapshotRecord = {
+      id: `snap-${Date.now()}`,
+      name: config.exerciseName.trim() || "Untitled Exercise",
+      savedAt: new Date().toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      }),
+      config: syncLegacyFields(config),
+    };
+    const next = [snap, ...snapshots.slice(0, 14)];
+    setSnapshots(next);
+    saveSnapshots(next);
+    setModalState({
+      kind: "success",
+      title: "Snapshot Saved",
+      message: `Local snapshot "${snap.name}" saved (${snap.savedAt}). You can reload it anytime from the Preset dropdown.`,
     });
   }
 
-  async function handleSaveConfig() {
-    saveExerciseConfig(config);
+  function handleExportJson() {
+    const blob = new Blob([JSON.stringify(syncLegacyFields(config), null, 2)], {
+      type: "application/json",
+    });
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement("a");
+    const safeName = (config.exerciseName || "exercise-config")
+      .toLowerCase()
+      .replace(/[^a-z0-9-_]+/g, "-");
+    a.href = url;
+    a.download = `${safeName}.json`;
+    a.click();
+    URL.revokeObjectURL(url);
+  }
+
+  function handleImportJson(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      try {
+        const parsed = JSON.parse(String(reader.result)) as Partial<ExerciseConfigData>;
+        const imported = normalizeExerciseConfig(parsed);
+        imported.status = "draft";
+        imported.submittedAt = null;
+        setConfig(imported);
+        saveExerciseConfigLocal(imported);
+        setModalState({
+          kind: "success",
+          title: "Exercise Imported",
+          message: `Loaded "${imported.exerciseName}" from ${file.name}. Review settings and click Submit Exercise Configuration when ready.`,
+        });
+      } catch {
+        setModalState({
+          kind: "error",
+          title: "Import Failed",
+          message: "The selected file is not a valid DrillSim-ZR JSON configuration.",
+        });
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  async function persistToBackend(targetConfig: ExerciseConfigData, isSubmit: boolean) {
+    saveExerciseConfigLocal(targetConfig);
+    setConfig(targetConfig);
     setIsSaving(true);
     try {
-      await saveExerciseConfigApi(config);
+      await saveExerciseConfigApi(targetConfig);
       setModalState({
         kind: "success",
-        title: "Exercise Configuration Saved",
-        message: `Saved to MariaDB for ${config.rigType || "No Rig Selected"} (${formatNumberDisplay(config.tvdFt)} ft TVD, ${config.mudWeightPpg} ppg mud weight). Ready for student simulation sessions.`,
+        title: isSubmit
+          ? "Exercise Configuration Submitted"
+          : "Draft Configuration Saved",
+        message: isSubmit
+          ? `"${targetConfig.exerciseName}" is saved to MariaDB and marked READY for Student Session (${targetConfig.rigType || "No Rig"}, ${formatNumberDisplay(targetConfig.wellbore.mdFt)} ft MD / ${metrics.calculatedTvdFt.toFixed(0)} ft TVD, ${targetConfig.fluid.activeSystem.mudWeightPpg} ppg MW, MAASP ${Math.round(metrics.maaspPsi)} psi, ${metrics.activeFailuresCount} armed failure(s)).`
+          : `Draft saved to MariaDB for ${targetConfig.rigType || "No Rig Selected"}.`,
       });
     } catch (err) {
       const message = err instanceof Error ? err.message : "Failed to save configuration.";
       setModalState({
         kind: "error",
-        title: "Save Failed",
-        message,
+        title: isSubmit ? "Submit Failed (Backend Error)" : "Save Failed",
+        message: `${message} Changes are cached locally in this browser.`,
       });
     } finally {
       setIsSaving(false);
     }
   }
 
+  async function handleSaveDraft() {
+    const next = syncLegacyFields({ ...config, status: "draft" });
+    await persistToBackend(next, false);
+  }
+
+  async function handleSubmitExercise() {
+    if (validation.errors.length > 0) {
+      const list = validation.errors.map((e) => `• [${e.section.toUpperCase()}] ${e.message}`).join("\n");
+      setModalState({
+        kind: "error",
+        title: `Cannot Submit — ${validation.errors.length} Validation Issue(s)`,
+        message: `Please fix these issues before submitting:\n${list}`,
+      });
+      return;
+    }
+
+    const submitted = syncLegacyFields({
+      ...config,
+      status: "submitted",
+      submittedAt: new Date().toISOString(),
+    });
+    await persistToBackend(submitted, true);
+  }
+
+  function getTileSummary(id: ExerciseSectionId): string {
+    switch (id) {
+      case "rig":
+        return `${config.rigType || "Not set"} · ${config.kelly || "-"}`;
+      case "wellbore":
+        return `${config.wellbore.profileType} · MD ${formatNumberDisplay(config.wellbore.mdFt)} ft / TVD ${metrics.calculatedTvdFt.toFixed(0)} ft`;
+      case "tubulars":
+        return `${config.tubulars.mode} · Bit ${config.tubulars.bit.sizeIn}" · Float: ${config.tubulars.floatValve}`;
+      case "formation":
+        return `${config.formation.geologyLayers.length} layers · ${config.formation.kickSetup.mode} · ${metrics.activeFailuresCount} failure(s)`;
+      case "fluid":
+        return `MW ${config.fluid.activeSystem.mudWeightPpg} ppg · Active ${config.fluid.activeSystem.pitContentsBbl} bbl · Resv ${config.fluid.reserveSystem.mudWeightPpg} ppg`;
+      case "equipment":
+        return `MP1 ${metrics.mp1OutputBblStk.toFixed(3)} bbl/stk · ${config.equipment.initialLineUp.shutInType}`;
+    }
+  }
+
+  function getSectionIssueCount(id: ExerciseSectionId) {
+    return {
+      errors: validation.errors.filter((e) => e.section === id).length,
+      warnings: validation.warnings.filter((w) => w.section === id).length,
+    };
+  }
+
   const currentSectionMeta =
     EXERCISE_SECTIONS.find((sec) => sec.id === activeSection) || EXERCISE_SECTIONS[0];
   const currentSectionIndex = activeSection ? getSectionOrder(activeSection) : -1;
+
+  const submittedLabel = config.submittedAt
+    ? new Date(config.submittedAt).toLocaleString("id-ID", {
+        day: "2-digit",
+        month: "short",
+        hour: "2-digit",
+        minute: "2-digit",
+      })
+    : null;
 
   return (
     <div className="excfg-root">
@@ -381,62 +464,258 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
           id="excfg-menu-launchpad"
           className="excfg-stage excfg-stage--backward excfg-menu-wrap"
         >
-          <div className="dash-overview-head">
+          <div className="dash-overview-head excfg-launchpad-head">
             <div>
               <h1 id="excfg-heading" className="dash-page-title">
                 Exercise Configuration Menu
               </h1>
               <p className="dash-page-subtitle">
-                Configure all parameters for your drilling exercise simulation.
+                Combined DrillSIM-20 &amp; DS3 instructor setup. Configure all 6 modules, then submit for Student Session.
               </p>
             </div>
+            <span
+              id="excfg-status-pill"
+              className={`excfg-status-pill${config.status === "submitted" ? " is-submitted" : " is-draft"}`}
+            >
+              {config.status === "submitted"
+                ? `Submitted${submittedLabel ? ` · ${submittedLabel}` : ""}`
+                : "Draft"}
+            </span>
           </div>
+
+          {/* Global Toolbar: Exercise Name, Presets/Snapshots, Units, Export/Import, Pre-Recorded Sheet */}
+          <section className="excfg-toolbar" aria-label="Exercise preset and unit controls">
+            <div className="excfg-toolbar-row">
+              <div className="excfg-name-wrap">
+                <label htmlFor="excfg-exercise-name" className="excfg-mini-label">
+                  Exercise Name
+                </label>
+                <input
+                  id="excfg-exercise-name"
+                  type="text"
+                  className="field-input excfg-name-input"
+                  value={config.exerciseName}
+                  onChange={(e) =>
+                    applyConfigUpdate((prev) => ({
+                      ...prev,
+                      exerciseName: e.target.value,
+                    }))
+                  }
+                />
+              </div>
+
+              <div className="excfg-preset-wrap">
+                <label htmlFor="excfg-preset-select" className="excfg-mini-label">
+                  Preset / Snapshot
+                </label>
+                <select
+                  id="excfg-preset-select"
+                  className="dash-select excfg-preset-select"
+                  value={
+                    BUILT_IN_PRESETS.some((p) => p.id === config.presetId)
+                      ? config.presetId
+                      : ""
+                  }
+                  onChange={(e) => handleLoadPresetOrSnapshot(e.target.value)}
+                >
+                  <option value="" disabled>
+                    Select preset or snapshot...
+                  </option>
+                  <optgroup label="Built-in Presets (DrillSIM-20 / DS3)">
+                    {BUILT_IN_PRESETS.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        [{p.badge}] {p.name}
+                      </option>
+                    ))}
+                  </optgroup>
+                  {snapshots.length > 0 && (
+                    <optgroup label="Saved Snapshots">
+                      {snapshots.map((s) => (
+                        <option key={s.id} value={s.id}>
+                          {s.name} ({s.savedAt})
+                        </option>
+                      ))}
+                    </optgroup>
+                  )}
+                </select>
+              </div>
+
+              <div className="excfg-units-wrap">
+                <span className="excfg-mini-label">Unit System</span>
+                <div className="excfg-pill-group" role="group" aria-label="Unit system">
+                  {(["OILFIELD", "METRIC", "SI"] as UnitSystemOption[]).map((u) => (
+                    <button
+                      key={u}
+                      type="button"
+                      id={`excfg-unit-${u.toLowerCase()}`}
+                      className={`excfg-pill-btn${config.unitSystem === u ? " is-active" : ""}`}
+                      onClick={() =>
+                        applyConfigUpdate((prev) => ({ ...prev, unitSystem: u }))
+                      }
+                    >
+                      {u}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            </div>
+
+            <div className="excfg-toolbar-actions">
+              <button
+                type="button"
+                id="excfg-save-snapshot-btn"
+                className="dash-btn-secondary"
+                onClick={handleSaveSnapshot}
+              >
+                Save Snapshot
+              </button>
+              <button
+                type="button"
+                id="excfg-export-json-btn"
+                className="dash-btn-secondary"
+                onClick={handleExportJson}
+              >
+                Export JSON
+              </button>
+              <button
+                type="button"
+                id="excfg-import-json-btn"
+                className="dash-btn-secondary"
+                onClick={() => fileInputRef.current?.click()}
+              >
+                Import JSON
+              </button>
+              <input
+                ref={fileInputRef}
+                type="file"
+                accept="application/json,.json"
+                hidden
+                onChange={handleImportJson}
+              />
+              <button
+                type="button"
+                id="excfg-prerecorded-btn"
+                className="dash-btn-secondary excfg-sheet-trigger"
+                onClick={() => setSheetOpen(true)}
+              >
+                Pre-Recorded Data Sheet
+              </button>
+            </div>
+          </section>
 
           <section
             className="excfg-tile-grid"
             aria-label="Exercise Configuration Menu"
           >
-            {EXERCISE_SECTIONS.map((section) => (
-              <button
-                key={section.id}
-                type="button"
-                id={`excfg-card-${section.id}`}
-                className="excfg-tile"
-                onClick={() => handleOpenSection(section.id)}
-              >
-                <span className="excfg-tile-icon">{renderSectionIcon(section.id)}</span>
-                <span className="excfg-tile-divider" aria-hidden="true" />
-                <span className="excfg-tile-copy">
-                  <span className="excfg-tile-title">{section.title}</span>
-                  <span className="excfg-tile-desc">{section.subtitle}</span>
-                </span>
-                <svg
-                  className="excfg-tile-chevron"
-                  width="18"
-                  height="18"
-                  viewBox="0 0 24 24"
-                  fill="none"
-                  stroke="currentColor"
-                  strokeWidth="2.2"
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  aria-hidden="true"
+            {EXERCISE_SECTIONS.map((section) => {
+              const issues = getSectionIssueCount(section.id);
+              return (
+                <button
+                  key={section.id}
+                  type="button"
+                  id={`excfg-card-${section.id}`}
+                  className="excfg-tile"
+                  onClick={() => handleOpenSection(section.id)}
                 >
-                  <polyline points="9 18 15 12 9 6" />
-                </svg>
-              </button>
-            ))}
+                  <span className="excfg-tile-icon">{renderSectionIcon(section.id)}</span>
+                  <span className="excfg-tile-divider" aria-hidden="true" />
+                  <span className="excfg-tile-copy">
+                    <span className="excfg-tile-title-row">
+                      <span className="excfg-tile-title">{section.title}</span>
+                      {issues.errors > 0 && (
+                        <span className="excfg-tile-badge is-error">
+                          {issues.errors} err
+                        </span>
+                      )}
+                      {issues.errors === 0 && issues.warnings > 0 && (
+                        <span className="excfg-tile-badge is-warn">
+                          {issues.warnings} warn
+                        </span>
+                      )}
+                    </span>
+                    <span className="excfg-tile-desc">{section.subtitle}</span>
+                    <span className="excfg-tile-meta">{getTileSummary(section.id)}</span>
+                  </span>
+                  <svg
+                    className="excfg-tile-chevron"
+                    width="18"
+                    height="18"
+                    viewBox="0 0 24 24"
+                    fill="none"
+                    stroke="currentColor"
+                    strokeWidth="2.2"
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    aria-hidden="true"
+                  >
+                    <polyline points="9 18 15 12 9 6" />
+                  </svg>
+                </button>
+              );
+            })}
           </section>
 
-          <div className="excfg-bottom-bar">
+          {(validation.errors.length > 0 || validation.warnings.length > 0) && (
+            <div className="excfg-validation-stack" role="status" aria-live="polite">
+              {validation.errors.map((issue, i) => (
+                <button
+                  key={`err-${i}`}
+                  type="button"
+                  className="excfg-validation-box is-error"
+                  onClick={() => handleOpenSection(issue.section)}
+                >
+                  <strong>[{issue.section.toUpperCase()}]</strong>
+                  <span>{issue.message}</span>
+                </button>
+              ))}
+              {validation.warnings.map((issue, i) => (
+                <button
+                  key={`warn-${i}`}
+                  type="button"
+                  className="excfg-validation-box is-warn"
+                  onClick={() => handleOpenSection(issue.section)}
+                >
+                  <strong>[{issue.section.toUpperCase()}]</strong>
+                  <span>{issue.message}</span>
+                </button>
+              ))}
+            </div>
+          )}
+
+          <div className="excfg-submit-bar">
             <div id="excfg-freeze-banner" className="excfg-notice-banner" role="status">
               <span className="excfg-notice-badge" aria-hidden="true">
                 i
               </span>
               <span>
                 The simulator <strong>MUST</strong> be in{" "}
-                <strong className="excfg-notice-highlight is-underlined">FREEZE</strong> to continue.
+                <strong className="excfg-notice-highlight is-underlined">FREEZE</strong> before submitting.
               </span>
+            </div>
+
+            <div className="excfg-submit-actions">
+              <button
+                type="button"
+                id="excfg-save-draft-btn"
+                className="dash-btn-secondary"
+                disabled={isSaving}
+                onClick={() => {
+                  void handleSaveDraft();
+                }}
+              >
+                {isSaving ? "Saving..." : "Save Draft"}
+              </button>
+              <button
+                type="button"
+                id="excfg-submit-btn"
+                className="dash-btn-primary excfg-submit-primary"
+                disabled={isSaving}
+                onClick={() => {
+                  void handleSubmitExercise();
+                }}
+              >
+                {isSaving ? "Submitting..." : "Submit Exercise Configuration"}
+              </button>
             </div>
           </div>
         </div>
@@ -450,7 +729,9 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
             config={config}
             onUpdateField={updateRigField}
             onResetRig={handleResetRigSelection}
-            onSave={handleSaveConfig}
+            onSave={() => {
+              void handleSaveDraft();
+            }}
             onBackToMenu={handleBackToMenu}
           />
         </div>
@@ -502,329 +783,70 @@ export function ExerciseConfigPanel(_props: ExerciseConfigPanelProps) {
               </div>
             </div>
 
-            {activeSection === "wellbore" && (
-              <div className="excfg-form-grid">
-                <div className="field-group">
-                  <label htmlFor="excfg-wellbore-tvd" className="field-label">
-                    True Vertical Depth (TVD ft)
-                  </label>
-                  <input
-                    id="excfg-wellbore-tvd"
-                    type="number"
-                    className="field-input"
-                    value={config.tvdFt}
-                    onChange={(event) => updateField("tvdFt", event.target.value)}
-                  />
-                </div>
+            <ExerciseSectionEditors
+              section={activeSection}
+              config={config}
+              metrics={metrics}
+              onChange={applyConfigUpdate}
+            />
 
-                <div className="field-group">
-                  <label htmlFor="excfg-wellbore-md" className="field-label">
-                    Measured Depth (MD ft)
-                  </label>
-                  <input
-                    id="excfg-wellbore-md"
-                    type="number"
-                    className="field-input"
-                    value={config.mdFt}
-                    onChange={(event) => updateField("mdFt", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-wellbore-shoe" className="field-label">
-                    Casing Shoe Depth (ft)
-                  </label>
-                  <input
-                    id="excfg-wellbore-shoe"
-                    type="number"
-                    className="field-input"
-                    value={config.casingShoeFt}
-                    onChange={(event) => updateField("casingShoeFt", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-wellbore-hole" className="field-label">
-                    Open-Hole Diameter (in)
-                  </label>
-                  <input
-                    id="excfg-wellbore-hole"
-                    type="text"
-                    className="field-input"
-                    value={config.openHoleIn}
-                    onChange={(event) => updateField("openHoleIn", event.target.value)}
-                  />
-                </div>
+            <div className="excfg-editor-footer">
+              <div className="excfg-editor-nav">
+                <button
+                  type="button"
+                  id="excfg-prev-btn"
+                  className="dash-btn-secondary"
+                  disabled={currentSectionIndex <= 0}
+                  onClick={() => handleStepSection(-1)}
+                >
+                  Previous
+                </button>
+                <button
+                  type="button"
+                  id="excfg-next-btn"
+                  className="dash-btn-secondary"
+                  disabled={currentSectionIndex >= EXERCISE_SECTIONS.length - 1}
+                  onClick={() => handleStepSection(1)}
+                >
+                  Next
+                </button>
               </div>
-            )}
 
-            {activeSection === "tubulars" && (
-              <div className="excfg-form-grid">
-                <div className="field-group">
-                  <label htmlFor="excfg-tubulars-dp" className="field-label">
-                    Drill Pipe OD (in)
-                  </label>
-                  <input
-                    id="excfg-tubulars-dp"
-                    type="text"
-                    className="field-input"
-                    value={config.drillPipeOdIn}
-                    onChange={(event) => updateField("drillPipeOdIn", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-tubulars-hwdp" className="field-label">
-                    HWDP Length (ft)
-                  </label>
-                  <input
-                    id="excfg-tubulars-hwdp"
-                    type="number"
-                    className="field-input"
-                    value={config.hwdpLengthFt}
-                    onChange={(event) => updateField("hwdpLengthFt", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-tubulars-dc" className="field-label">
-                    Drill Collar OD (in)
-                  </label>
-                  <input
-                    id="excfg-tubulars-dc"
-                    type="text"
-                    className="field-input"
-                    value={config.drillCollarOdIn}
-                    onChange={(event) => updateField("drillCollarOdIn", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-tubulars-bha" className="field-label">
-                    Total BHA Length (ft)
-                  </label>
-                  <input
-                    id="excfg-tubulars-bha"
-                    type="number"
-                    className="field-input"
-                    value={config.bhaLengthFt}
-                    onChange={(event) => updateField("bhaLengthFt", event.target.value)}
-                  />
-                </div>
+              <div className="excfg-editor-nav">
+                <button
+                  type="button"
+                  id="excfg-save-section-btn"
+                  className="dash-btn-secondary"
+                  disabled={isSaving}
+                  onClick={() => {
+                    void handleSaveDraft();
+                  }}
+                >
+                  {isSaving ? "Saving..." : "Save Draft"}
+                </button>
+                <button
+                  type="button"
+                  id="excfg-submit-section-btn"
+                  className="dash-btn-primary"
+                  disabled={isSaving}
+                  onClick={() => {
+                    void handleSubmitExercise();
+                  }}
+                >
+                  {isSaving ? "Submitting..." : "Submit Exercise"}
+                </button>
               </div>
-            )}
-
-            {activeSection === "formation" && (
-              <div className="excfg-form-grid">
-                <div className="field-group">
-                  <label htmlFor="excfg-form-pore" className="field-label">
-                    Formation Pore Pressure (ppg)
-                  </label>
-                  <input
-                    id="excfg-form-pore"
-                    type="text"
-                    className="field-input"
-                    value={config.porePressurePpg}
-                    onChange={(event) => updateField("porePressurePpg", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-form-frac" className="field-label">
-                    Shoe Fracture Gradient (ppg)
-                  </label>
-                  <input
-                    id="excfg-form-frac"
-                    type="text"
-                    className="field-input"
-                    value={config.fractureGradientPpg}
-                    onChange={(event) => updateField("fractureGradientPpg", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-form-influx" className="field-label">
-                    Simulated Influx Type
-                  </label>
-                  <select
-                    id="excfg-form-influx"
-                    className="dash-select"
-                    value={config.influxType}
-                    onChange={(event) =>
-                      updateField(
-                        "influxType",
-                        event.target.value as ExerciseConfigData["influxType"]
-                      )
-                    }
-                  >
-                    <option value="Gas Kick">Gas Kick</option>
-                    <option value="Oil Influx">Oil Influx</option>
-                    <option value="Saltwater">Saltwater</option>
-                  </select>
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-form-kick" className="field-label">
-                    Underbalance / Kick Intensity (psi)
-                  </label>
-                  <input
-                    id="excfg-form-kick"
-                    type="number"
-                    className="field-input"
-                    value={config.kickIntensityPsi}
-                    onChange={(event) => updateField("kickIntensityPsi", event.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            {activeSection === "fluid" && (
-              <div className="excfg-form-grid">
-                <div className="field-group">
-                  <label htmlFor="excfg-fluid-mw" className="field-label">
-                    Initial Mud Weight (ppg)
-                  </label>
-                  <input
-                    id="excfg-fluid-mw"
-                    type="text"
-                    className="field-input"
-                    value={config.mudWeightPpg}
-                    onChange={(event) => updateField("mudWeightPpg", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-fluid-pv" className="field-label">
-                    Plastic Viscosity (cP)
-                  </label>
-                  <input
-                    id="excfg-fluid-pv"
-                    type="number"
-                    className="field-input"
-                    value={config.plasticViscosityCp}
-                    onChange={(event) => updateField("plasticViscosityCp", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-fluid-yp" className="field-label">
-                    Yield Point (lb/100ft2)
-                  </label>
-                  <input
-                    id="excfg-fluid-yp"
-                    type="number"
-                    className="field-input"
-                    value={config.yieldPoint}
-                    onChange={(event) => updateField("yieldPoint", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-fluid-pit" className="field-label">
-                    Active Surface Pit Volume (bbl)
-                  </label>
-                  <input
-                    id="excfg-fluid-pit"
-                    type="number"
-                    className="field-input"
-                    value={config.activePitBbl}
-                    onChange={(event) => updateField("activePitBbl", event.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-            {activeSection === "equipment" && (
-              <div className="excfg-form-grid">
-                <div className="field-group">
-                  <label htmlFor="excfg-eq-pump1" className="field-label">
-                    Pump 1 Output (bbl/stk)
-                  </label>
-                  <input
-                    id="excfg-eq-pump1"
-                    type="text"
-                    className="field-input"
-                    value={config.pump1OutputBbl}
-                    onChange={(event) => updateField("pump1OutputBbl", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-eq-pump2" className="field-label">
-                    Pump 2 Output (bbl/stk)
-                  </label>
-                  <input
-                    id="excfg-eq-pump2"
-                    type="text"
-                    className="field-input"
-                    value={config.pump2OutputBbl}
-                    onChange={(event) => updateField("pump2OutputBbl", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-eq-choke" className="field-label">
-                    Choke Line Friction Loss (psi)
-                  </label>
-                  <input
-                    id="excfg-eq-choke"
-                    type="number"
-                    className="field-input"
-                    value={config.chokeLineFrictionPsi}
-                    onChange={(event) => updateField("chokeLineFrictionPsi", event.target.value)}
-                  />
-                </div>
-
-                <div className="field-group">
-                  <label htmlFor="excfg-eq-acc" className="field-label">
-                    Accumulator Precharge Pressure (psi)
-                  </label>
-                  <input
-                    id="excfg-eq-acc"
-                    type="number"
-                    className="field-input"
-                    value={config.accumulatorPsi}
-                    onChange={(event) => updateField("accumulatorPsi", event.target.value)}
-                  />
-                </div>
-              </div>
-            )}
-
-                <div className="excfg-editor-footer">
-                  <div className="excfg-editor-nav">
-                    <button
-                      type="button"
-                      id="excfg-prev-btn"
-                      className="dash-btn-secondary"
-                      disabled={currentSectionIndex <= 0}
-                      onClick={() => handleStepSection(-1)}
-                    >
-                      Previous
-                    </button>
-                    <button
-                      type="button"
-                      id="excfg-next-btn"
-                      className="dash-btn-secondary"
-                      disabled={currentSectionIndex >= EXERCISE_SECTIONS.length - 1}
-                      onClick={() => handleStepSection(1)}
-                    >
-                      Next
-                    </button>
-                  </div>
-
-              <button
-                type="button"
-                id="excfg-save-section-btn"
-                className="dash-btn-primary"
-                disabled={isSaving}
-                onClick={handleSaveConfig}
-              >
-                {isSaving ? "Saving..." : "Save Configuration"}
-              </button>
             </div>
           </div>
         </section>
       )}
+
+      <PreRecordedDataModal
+        open={sheetOpen}
+        config={config}
+        metrics={metrics}
+        onClose={() => setSheetOpen(false)}
+      />
 
       <FeedbackModal
         open={modalState !== null}
