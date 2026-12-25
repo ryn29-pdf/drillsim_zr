@@ -22,6 +22,10 @@ export interface RigSelectionFields {
   flowNippleUnit: LineUnitOption;
   airGapFt: string;
   flowlineToGroundFt: string;
+  rkbToSeabedFt: string;
+  seaDepthFt: string;
+  rkbToBitDepthFt: string;
+  travelingAssemblyWeightKip: string;
 }
 
 type RigSubPageId =
@@ -34,7 +38,11 @@ type RigSubPageId =
   | "chokeId"
   | "chokeFf"
   | "killFf"
-  | "flowNipple";
+  | "flowNipple"
+  | "rkbSeabed"
+  | "seaDepth"
+  | "rkbBit"
+  | "travelingWeight";
 
 interface RigSelectionViewProps {
   config: RigSelectionFields;
@@ -104,6 +112,26 @@ const SUBPAGE_META: Record<
   flowNipple: {
     title: "Flow Nipple ID",
     subtitle: "Specify flow nipple internal diameter and unit.",
+  },
+  rkbSeabed: {
+    title: "RKB to Seabed",
+    subtitle:
+      "Distance from the Rotary Kelly Bushing (RKB) to the seabed for floating/subsea rigs.",
+  },
+  seaDepth: {
+    title: "Sea Depth",
+    subtitle:
+      "Water depth from sea level to seabed. Air Gap is automatically computed as RKB to Seabed minus Sea Depth.",
+  },
+  rkbBit: {
+    title: "RKB to Bit Depth",
+    subtitle:
+      "Initial bit depth measured from RKB (ideally a multiple of 30 ft drill pipe stand length).",
+  },
+  travelingWeight: {
+    title: "Traveling Assembly Weight",
+    subtitle:
+      "Combined weight of traveling block, swivel / Top Drive, and elevators for Hook Load calculation.",
   },
 };
 
@@ -310,6 +338,20 @@ export const RigSelectionView: React.FC<RigSelectionViewProps> = ({
   const cementingFitted = config.cementingEquipment === "Fitted";
   const dscFitted = config.drillStringCompensator === "Fitted";
   const killFfEmpty = config.killLineFrictionFactor.trim() === "";
+  const isSubseaRig = config.rigType === "Semi-Submersible";
+
+  function handleSubseaDepthChange(
+    field: "rkbToSeabedFt" | "seaDepthFt",
+    value: string
+  ) {
+    onUpdateField(field, value);
+    const rkbVal = Number(field === "rkbToSeabedFt" ? value : config.rkbToSeabedFt);
+    const seaVal = Number(field === "seaDepthFt" ? value : config.seaDepthFt);
+    if (Number.isFinite(rkbVal) && Number.isFinite(seaVal)) {
+      const gap = Math.max(0, rkbVal - seaVal);
+      onUpdateField("airGapFt", gap.toFixed(2));
+    }
+  }
 
   if (activeSubPage === "rigType") {
     return (
@@ -767,6 +809,108 @@ export const RigSelectionView: React.FC<RigSelectionViewProps> = ({
                     <option value="in">in</option>
                     <option value="mm">mm</option>
                   </select>
+                </div>
+              </div>
+            )}
+
+            {activeSubPage === "rkbSeabed" && (
+              <div className="rigsel-sub-field-row">
+                <div className="field-group">
+                  <label htmlFor="rigsel-sub-rkb-seabed" className="field-label">
+                    RKB to Seabed (ft)
+                  </label>
+                  <input
+                    id="rigsel-sub-rkb-seabed"
+                    type="number"
+                    step="1"
+                    min="0"
+                    className="field-input"
+                    value={config.rkbToSeabedFt}
+                    onChange={(e) =>
+                      handleSubseaDepthChange("rkbToSeabedFt", e.target.value)
+                    }
+                  />
+                </div>
+                <div className="field-group">
+                  <label className="field-label">Auto Air Gap (ft)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    className="field-input"
+                    value={`${config.airGapFt || "0.00"} ft`}
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeSubPage === "seaDepth" && (
+              <div className="rigsel-sub-field-row">
+                <div className="field-group">
+                  <label htmlFor="rigsel-sub-sea-depth" className="field-label">
+                    Sea Depth (ft)
+                  </label>
+                  <input
+                    id="rigsel-sub-sea-depth"
+                    type="number"
+                    step="1"
+                    min="0"
+                    className="field-input"
+                    value={config.seaDepthFt}
+                    onChange={(e) =>
+                      handleSubseaDepthChange("seaDepthFt", e.target.value)
+                    }
+                  />
+                </div>
+                <div className="field-group">
+                  <label className="field-label">Auto Air Gap (ft)</label>
+                  <input
+                    type="text"
+                    readOnly
+                    className="field-input"
+                    value={`${config.airGapFt || "0.00"} ft`}
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeSubPage === "rkbBit" && (
+              <div className="rigsel-sub-field-row">
+                <div className="field-group">
+                  <label htmlFor="rigsel-sub-rkb-bit" className="field-label">
+                    RKB to Bit Depth (ft)
+                  </label>
+                  <input
+                    id="rigsel-sub-rkb-bit"
+                    type="number"
+                    step="30"
+                    min="0"
+                    className="field-input"
+                    value={config.rkbToBitDepthFt}
+                    onChange={(e) =>
+                      onUpdateField("rkbToBitDepthFt", e.target.value)
+                    }
+                  />
+                </div>
+              </div>
+            )}
+
+            {activeSubPage === "travelingWeight" && (
+              <div className="rigsel-sub-field-row">
+                <div className="field-group">
+                  <label htmlFor="rigsel-sub-traveling-wt" className="field-label">
+                    Traveling Assembly Weight (kip)
+                  </label>
+                  <input
+                    id="rigsel-sub-traveling-wt"
+                    type="number"
+                    step="1"
+                    min="0"
+                    className="field-input"
+                    value={config.travelingAssemblyWeightKip}
+                    onChange={(e) =>
+                      onUpdateField("travelingAssemblyWeightKip", e.target.value)
+                    }
+                  />
                 </div>
               </div>
             )}
@@ -1234,6 +1378,86 @@ export const RigSelectionView: React.FC<RigSelectionViewProps> = ({
                       {config.flowNippleId || "0.00"} {config.flowNippleUnit}
                     </span>
                   </button>
+
+                  {/* 6. RKB to Bit Depth (DrillSIM-20) */}
+                  <button
+                    type="button"
+                    id="rigsel-btn-rkb-bit"
+                    className="rigsel-param-btn"
+                    onClick={() => setActiveSubPage("rkbBit")}
+                  >
+                    <div className="rigsel-param-top">
+                      <RedPipeBadge />
+                      <span className="rigsel-param-label">RKB to Bit Depth</span>
+                    </div>
+                    <span className="rigsel-param-readout" id="rigsel-val-rkbbit">
+                      {config.rkbToBitDepthFt || "0"} ft
+                    </span>
+                  </button>
+
+                  {/* 7. Traveling Assembly Weight (DS3) */}
+                  <button
+                    type="button"
+                    id="rigsel-btn-traveling-wt"
+                    className="rigsel-param-btn"
+                    onClick={() => setActiveSubPage("travelingWeight")}
+                  >
+                    <div className="rigsel-param-top">
+                      <RedPipeBadge />
+                      <span className="rigsel-param-label">
+                        Traveling Assembly Wt
+                      </span>
+                    </div>
+                    <span
+                      className="rigsel-param-readout"
+                      id="rigsel-val-travelingwt"
+                    >
+                      {config.travelingAssemblyWeightKip || "0"} kip
+                    </span>
+                  </button>
+
+                  {/* 8. Subsea-only: RKB to Seabed & Sea Depth */}
+                  {isSubseaRig && (
+                    <>
+                      <button
+                        type="button"
+                        id="rigsel-btn-rkb-seabed"
+                        className="rigsel-param-btn"
+                        onClick={() => setActiveSubPage("rkbSeabed")}
+                      >
+                        <div className="rigsel-param-top">
+                          <RedPipeBadge />
+                          <span className="rigsel-param-label">
+                            RKB to Seabed
+                          </span>
+                        </div>
+                        <span
+                          className="rigsel-param-readout"
+                          id="rigsel-val-rkbseabed"
+                        >
+                          {config.rkbToSeabedFt || "0.00"} ft
+                        </span>
+                      </button>
+
+                      <button
+                        type="button"
+                        id="rigsel-btn-sea-depth"
+                        className="rigsel-param-btn"
+                        onClick={() => setActiveSubPage("seaDepth")}
+                      >
+                        <div className="rigsel-param-top">
+                          <RedPipeBadge />
+                          <span className="rigsel-param-label">Sea Depth</span>
+                        </div>
+                        <span
+                          className="rigsel-param-readout"
+                          id="rigsel-val-seadepth"
+                        >
+                          {config.seaDepthFt || "0.00"} ft
+                        </span>
+                      </button>
+                    </>
+                  )}
                 </div>
               </div>
             </section>
@@ -1363,6 +1587,45 @@ export const RigSelectionView: React.FC<RigSelectionViewProps> = ({
                     {config.airGapFt || "0.00"} ft
                   </strong>
                 </div>
+                <div className="rigsel-summary-row">
+                  <span className="rigsel-summary-label">RKB to Bit Depth</span>
+                  <strong className="rigsel-summary-val" id="rigsel-sum-rkbbit">
+                    {config.rkbToBitDepthFt || "0"} ft
+                  </strong>
+                </div>
+                <div className="rigsel-summary-row">
+                  <span className="rigsel-summary-label">
+                    Traveling Assembly Wt
+                  </span>
+                  <strong
+                    className="rigsel-summary-val"
+                    id="rigsel-sum-travelingwt"
+                  >
+                    {config.travelingAssemblyWeightKip || "0"} kip
+                  </strong>
+                </div>
+                {isSubseaRig && (
+                  <>
+                    <div className="rigsel-summary-row">
+                      <span className="rigsel-summary-label">RKB to Seabed</span>
+                      <strong
+                        className="rigsel-summary-val"
+                        id="rigsel-sum-rkbseabed"
+                      >
+                        {config.rkbToSeabedFt || "0.00"} ft
+                      </strong>
+                    </div>
+                    <div className="rigsel-summary-row">
+                      <span className="rigsel-summary-label">Sea Depth</span>
+                      <strong
+                        className="rigsel-summary-val"
+                        id="rigsel-sum-seadepth"
+                      >
+                        {config.seaDepthFt || "0.00"} ft
+                      </strong>
+                    </div>
+                  </>
+                )}
               </div>
             </div>
           </aside>
