@@ -1,8 +1,35 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none" stroke="#FFFFFF" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round">
-  <rect x="6" y="14" width="22" height="40" rx="3"/>
-  <rect x="36" y="14" width="22" height="40" rx="3"/>
-  <path d="M6 36h22M36 30h22" />
-  <path d="M10 44h14M40 40h14M40 46h14" stroke-width="2.4"/>
-  <path d="M17 14V6h30v8" />
-  <path d="M28 6h8" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="8 5 98 56" fill="none">
+  <!-- Top-left inlet pipe -->
+  <path
+    d="M11.6 8.5 H33.8 V19.6"
+    stroke="#FFFFFF"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Trapezoidal tank top rim -->
+  <path
+    d="M14.5 24.5 L20.5 14.2 H93.0 L99.0 24.5"
+    stroke="#FFFFFF"
+    stroke-width="3.2"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+  <!-- Left compartment with wavy fluid surface -->
+  <path
+    d="M13.0 56.6 V24.5 C18.0 24.5 21.8 21.0 26.8 21.0 C31.6 21.0 34.4 23.6 38.0 23.4 C39.6 23.3 40.5 22.8 41.2 22.5 V56.6 Z"
+    fill="#FFFFFF"
+  />
+  <!-- Middle compartment with wavy fluid surface -->
+  <path
+    d="M43.8 56.6 V22.5 C46.2 23.6 49.0 23.9 52.0 22.8 C55.2 21.6 57.2 20.8 60.0 20.8 C63.8 20.8 67.5 22.6 71.2 22.8 V56.6 Z"
+    fill="#FFFFFF"
+  />
+  <!-- Right compartment with wavy fluid surface -->
+  <path
+    d="M73.8 56.6 V22.1 C76.6 23.2 79.2 23.7 82.0 23.2 C85.0 22.6 86.8 21.5 89.8 21.5 C93.5 21.5 96.8 23.6 100.5 24.5 V56.6 Z"
+    fill="#FFFFFF"
+  />
+  <!-- Extended bottom base bar -->
+  <rect x="10.0" y="56.0" width="93.5" height="3.4" rx="1.7" fill="#FFFFFF" />
 </svg>
